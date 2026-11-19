@@ -6,6 +6,7 @@ import com.dlawregiets.baassh.core.data.KnownHostRepository
 import com.dlawregiets.baassh.core.model.AuthMode
 import com.dlawregiets.baassh.core.model.HostProfile
 import com.dlawregiets.baassh.core.security.KeyService
+import com.dlawregiets.baassh.core.security.SecretCancelledException
 import com.dlawregiets.baassh.core.terminal.TerminalAppearance
 import com.dlawregiets.baassh.core.terminal.TerminalView
 import com.dlawregiets.baassh.core.transport.SshSession
@@ -446,6 +447,12 @@ class TerminalController(
             }
             val unlocked = try {
                 keyRepository.privateKey(keyId, "Unlock ${host.name}")
+            } catch (e: SecretCancelledException) {
+                // User dismissed the unlock prompt: stop the connection quietly,
+                // do not surface an error banner.
+                s.close()
+                update("offline")
+                return
             } catch (e: Exception) {
                 null
             }

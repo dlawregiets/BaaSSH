@@ -157,7 +157,7 @@ fun KeysScreen(
                 Icon(Icons.Outlined.Shield, null, tint = BaasshColors.Cyan, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text(
-                    "Biometric authentication protects every key use. Keys and passphrases never appear in backups or logs.",
+                    "Biometric or screen-lock authentication protects key use. Keys and passphrases never appear in backups or logs.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = BaasshColors.TextSoft,
                 )

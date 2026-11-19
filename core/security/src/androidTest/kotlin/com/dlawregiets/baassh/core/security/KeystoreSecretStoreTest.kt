@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,5 +39,30 @@ class KeystoreSecretStoreTest {
         assertArrayEquals(plaintext, decrypted)
         assertTrue(decrypted.isNotEmpty())
         store.delete(ref)
+    }
+
+    @Test
+    fun deviceCredentialProtectionRoutesThroughPromptBeforeEncrypt() = runBlocking {
+        // Exercises the DEVICE_CREDENTIAL branch (alias selection + initDeviceCipher):
+        // the key can be generated without auth, but encrypting must reach the gate.
+        // The fake gate reports Unavailable, so put() must fail with an
+        // "Authentication unavailable" SecretException, not write anything.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = KeystoreSecretStore(context, gate)
+        val plaintext = "device-guarded-secret".toByteArray()
+        val error = try {
+            store.put(
+                kind = SecretKind.PASSWORD,
+                plaintext = plaintext,
+                requireBiometric = true,
+                context = SecretContext(description = "unit"),
+                protectionOverride = SecretProtection.DEVICE_CREDENTIAL,
+            )
+            null
+        } catch (e: SecretException) {
+            e
+        }
+        assertNotNull(error)
+        assertEquals("Authentication unavailable: test", error?.message)
     }
 }

@@ -29,3 +29,4 @@ daemon-*.out.log
 # Local tool state
 .kandor.toml
 .projectmem/
+Makefile

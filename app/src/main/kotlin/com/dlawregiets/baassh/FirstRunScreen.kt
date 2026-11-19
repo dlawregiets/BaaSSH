@@ -52,7 +52,7 @@ fun FirstRunScreen(appLock: AppLockController, onComplete: () -> Unit) {
         Text("Welcome to BaaSSH", style = MaterialTheme.typography.headlineLarge, color = BaasshColors.Text, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
         Text(
-            "BaaSSH keeps private keys and passwords inside the Android Keystore. Add a biometric lock before your first host.",
+            "BaaSSH keeps private keys and passwords inside the Android Keystore. Saved keys use biometrics or your device screen lock.",
             style = MaterialTheme.typography.bodyLarge,
             color = BaasshColors.Muted,
             textAlign = TextAlign.Center,
@@ -65,7 +65,7 @@ fun FirstRunScreen(appLock: AppLockController, onComplete: () -> Unit) {
                 Text("Biometric app lock", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Unlock BaaSSH with a fingerprint and require biometrics for saved credentials.",
+                    "Unlock BaaSSH with a fingerprint, or your device screen lock, and protect saved credentials.",
                     color = BaasshColors.Muted,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,

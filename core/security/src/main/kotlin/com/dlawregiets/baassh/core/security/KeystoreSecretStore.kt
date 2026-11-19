@@ -1,11 +1,14 @@
 package com.dlawregiets.baassh.core.security
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import android.security.keystore.UserNotAuthenticatedException
 import android.util.Base64
+import androidx.biometric.BiometricManager
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.util.UUID
@@ -19,9 +22,24 @@ class KeystoreSecretStore(
     private val biometricGate: BiometricGate,
 ) : SecretStore {
 
-    private val prefs = context.getSharedPreferences("baassh.secrets", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("baassh.secrets", Context.MODE_PRIVATE)
     private val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+    private val keyguard = appContext.getSystemService(KeyguardManager::class.java)
     private val random = SecureRandom()
+
+    override fun preferredProtection(): SecretProtection {
+        val manager = BiometricManager.from(appContext)
+        val biometricStrong = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+            BiometricManager.BIOMETRIC_SUCCESS
+        val deviceCredential = manager.canAuthenticate(deviceCredentialAuthenticators()) ==
+            BiometricManager.BIOMETRIC_SUCCESS
+        return selectSecretProtection(
+            biometricStrong = biometricStrong,
+            deviceSecure = keyguard.isDeviceSecure,
+            deviceCredential = deviceCredential,
+        )
+    }
 
     override suspend fun put(
         kind: SecretKind,
@@ -29,16 +47,52 @@ class KeystoreSecretStore(
         requireBiometric: Boolean,
         context: SecretContext,
         prompt: String,
+        protectionOverride: SecretProtection?,
     ): SecretRef {
+        // A caller that already decided protection in the same request (and derived a
+        // summary flag from it) can pass it in so the stored alias never disagrees with it.
+        val protection = if (requireBiometric) {
+            protectionOverride ?: preferredProtection()
+        } else {
+            SecretProtection.NONE
+        }
+        if (requireBiometric && protection == SecretProtection.NONE) {
+            throw SecretException(NEEDS_DEVICE_LOCK_MESSAGE)
+        }
         val id = UUID.randomUUID().toString()
         val version = 1
         val aad = buildAad(kind, context, version)
-        val alias = if (requireBiometric) CREDENTIAL_ALIAS else VAULT_ALIAS
+        val alias = when (protection) {
+            SecretProtection.BIOMETRIC -> CREDENTIAL_ALIAS
+            SecretProtection.DEVICE_CREDENTIAL -> DEVICE_CREDENTIAL_ALIAS
+            SecretProtection.NONE -> VAULT_ALIAS
+        }
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        val key = if (requireBiometric) credentialKey() else vaultKey()
-        cipher.init(Cipher.ENCRYPT_MODE, key)
-        if (requireBiometric) {
-            requireBiometric(BiometricRequest(prompt, context.description.ifBlank { "BaaSSH credential" }), cipher)
+        val key = when (protection) {
+            SecretProtection.BIOMETRIC -> credentialKey()
+            SecretProtection.DEVICE_CREDENTIAL -> deviceCredentialKey()
+            SecretProtection.NONE -> vaultKey()
+        }
+        val request = BiometricRequest(
+            title = prompt,
+            subtitle = if (protection == SecretProtection.DEVICE_CREDENTIAL) {
+                "Use your device PIN, pattern, or password"
+            } else {
+                context.description.ifBlank { "BaaSSH credential" }
+            },
+            allowDeviceCredential = protection == SecretProtection.DEVICE_CREDENTIAL,
+        )
+        when (protection) {
+            SecretProtection.BIOMETRIC -> {
+                cipher.init(Cipher.ENCRYPT_MODE, key)
+                requireAuthentication(request, cipher)
+            }
+
+            SecretProtection.DEVICE_CREDENTIAL -> {
+                initDeviceCipher(cipher, Cipher.ENCRYPT_MODE, key, request)
+            }
+
+            SecretProtection.NONE -> cipher.init(Cipher.ENCRYPT_MODE, key)
         }
         cipher.updateAAD(aad)
         val iv = cipher.iv
@@ -70,14 +124,36 @@ class KeystoreSecretStore(
         val key = keyStore.getKey(alias, null) as? SecretKey
             ?: throw SecretException("Credential key is missing")
         try {
-            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-            if (alias == CREDENTIAL_ALIAS) {
-                requireBiometric(BiometricRequest(prompt, "BaaSSH credential"), cipher)
+            when (alias) {
+                CREDENTIAL_ALIAS -> {
+                    cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+                    requireAuthentication(BiometricRequest(prompt, "BaaSSH credential"), cipher)
+                }
+
+                DEVICE_CREDENTIAL_ALIAS -> {
+                    initDeviceCipher(
+                        cipher,
+                        Cipher.DECRYPT_MODE,
+                        key,
+                        BiometricRequest(
+                            title = prompt,
+                            subtitle = "Use your device PIN, pattern, or password",
+                            allowDeviceCredential = true,
+                        ),
+                        GCMParameterSpec(128, iv),
+                    )
+                }
+
+                else -> cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
             }
             cipher.updateAAD(aad)
             return SecretBytes(cipher.doFinal(ciphertext))
         } catch (e: KeyPermanentlyInvalidatedException) {
-            throw SecretException("Biometric enrollment changed; re-import this credential", e)
+            throw SecretException("Device lock or biometric enrollment changed; re-import this credential", e)
+        } catch (e: SecretCancelledException) {
+            // Keep user cancellation distinct from a decryption failure so callers
+            // can treat "dismissed the prompt" as a no-op, not an error.
+            throw e
         } catch (e: Exception) {
             throw SecretException("Credential could not be unlocked", e)
         }
@@ -113,13 +189,45 @@ class KeystoreSecretStore(
     override fun clearSessionCache() = Unit
     override fun rotateDatabaseKey() = Unit
 
-    private suspend fun requireBiometric(request: BiometricRequest, cipher: Cipher) {
+    private suspend fun initDeviceCipher(
+        cipher: Cipher,
+        mode: Int,
+        key: SecretKey,
+        request: BiometricRequest,
+        params: GCMParameterSpec? = null,
+    ) {
+        fun initialize() {
+            if (params == null) {
+                cipher.init(mode, key)
+            } else {
+                cipher.init(mode, key, params)
+            }
+        }
+        try {
+            initialize()
+        } catch (e: UserNotAuthenticatedException) {
+            requireAuthentication(request, null)
+            // A device-credential prompt grants a short auth window. If it already
+            // lapsed, or the user authenticated with a weaker method than the key
+            // requires (e.g. face unlock on API 28/29), the second init still fails.
+            try {
+                initialize()
+            } catch (e2: UserNotAuthenticatedException) {
+                throw SecretException(
+                    "Authentication did not satisfy this credential; use your device PIN, pattern, or password",
+                    e2,
+                )
+            }
+        }
+    }
+
+    private suspend fun requireAuthentication(request: BiometricRequest, cipher: Cipher?) {
         when (val result = biometricGate.authenticate(request, cipher)) {
             BiometricResult.Success -> Unit
             BiometricResult.Cancelled -> throw SecretCancelledException()
-            BiometricResult.Lockout -> throw SecretException("Biometric authentication is locked out")
-            is BiometricResult.Unavailable -> throw SecretException("Biometrics unavailable: ${result.reason}")
-            is BiometricResult.KeyInvalidated -> throw SecretException("Biometric key invalidated: ${result.reason}")
+            BiometricResult.Lockout -> throw SecretException("Authentication is locked out")
+            is BiometricResult.Unavailable -> throw SecretException("Authentication unavailable: ${result.reason}")
+            is BiometricResult.KeyInvalidated -> throw SecretException("Credential key invalidated: ${result.reason}")
             is BiometricResult.Error -> throw SecretException(result.message)
         }
     }
@@ -167,6 +275,34 @@ class KeystoreSecretStore(
         return generator.generateKey()
     }
 
+    private fun deviceCredentialKey(): SecretKey {
+        // Per-use keys (timeout 0) require an enrolled strong biometric. Without
+        // one, fall back to a short device-credential authorization window.
+        val existing = keyStore.getKey(DEVICE_CREDENTIAL_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
+        val builder = KeyGenParameterSpec.Builder(
+            DEVICE_CREDENTIAL_ALIAS,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setRandomizedEncryptionRequired(true)
+            .setUserAuthenticationRequired(true)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setUserAuthenticationParameters(
+                DEVICE_AUTH_TIMEOUT_SECONDS,
+                KeyProperties.AUTH_DEVICE_CREDENTIAL or KeyProperties.AUTH_BIOMETRIC_STRONG,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            builder.setUserAuthenticationValidityDurationSeconds(DEVICE_AUTH_TIMEOUT_SECONDS)
+        }
+        generator.init(builder.build())
+        return generator.generateKey()
+    }
+
     private fun buildAad(kind: SecretKind, context: SecretContext, version: Int): ByteArray =
         "${kind.name}|${context.hostId.orEmpty()}|${context.keyId.orEmpty()}|${context.description}|$version"
             .toByteArray(Charsets.UTF_8)
@@ -179,6 +315,8 @@ class KeystoreSecretStore(
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val VAULT_ALIAS = "baassh.vault.v1"
         const val CREDENTIAL_ALIAS = "baassh.credential.v1"
+        const val DEVICE_CREDENTIAL_ALIAS = "baassh.credential.device.v1"
+        const val DEVICE_AUTH_TIMEOUT_SECONDS = 30
         const val PREFIX = "secret:"
         const val DB_PREF = "vault:db"
         val DB_AAD = "baassh.db.v1".toByteArray(Charsets.UTF_8)

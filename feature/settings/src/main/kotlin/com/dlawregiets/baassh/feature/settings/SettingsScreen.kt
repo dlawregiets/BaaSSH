@@ -176,7 +176,7 @@ fun SettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("SSH agent forwarding", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Remote hosts can use saved keys for git and other services. Each signature asks for biometrics.",
+                        "Remote hosts can use saved keys for git and other services. Signatures use keys protected by your device lock or biometrics.",
                         color = BaasshColors.Muted,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -198,7 +198,7 @@ fun SettingsScreen(
             Text("Credentials", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Private keys are wrapped by a biometric-bound Keystore key. The database is encrypted with SQLCipher.",
+                "Private keys are wrapped by a Keystore key bound to biometrics or your screen lock. The database is encrypted with SQLCipher.",
                 color = BaasshColors.Muted,
                 style = MaterialTheme.typography.bodyMedium,
             )

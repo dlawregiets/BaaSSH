@@ -5,7 +5,10 @@ import com.dlawregiets.baassh.core.model.SshKeySummary
 import com.dlawregiets.baassh.core.security.KeyService
 import com.dlawregiets.baassh.core.security.SecretBytes
 import com.dlawregiets.baassh.core.security.SecretContext
+import com.dlawregiets.baassh.core.security.SecretException
 import com.dlawregiets.baassh.core.security.SecretKind
+import com.dlawregiets.baassh.core.security.SecretProtection
+import com.dlawregiets.baassh.core.security.NEEDS_DEVICE_LOCK_MESSAGE
 import com.dlawregiets.baassh.core.security.SecretStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -38,6 +41,7 @@ class RoomKeyRepository(
     }
 
     override suspend fun generate(name: String, algorithm: KeyAlgorithm, passphrase: CharArray?): SshKeySummary {
+        requireKeyProtection()
         val material = keyService.generate(algorithm, passphrase)
         val summary = persist(
             name,
@@ -52,6 +56,7 @@ class RoomKeyRepository(
     }
 
     override suspend fun importPem(name: String, pem: ByteArray, passphrase: CharArray?): SshKeySummary {
+        requireKeyProtection()
         val material = keyService.importPem(pem, passphrase)
         return persist(name, material.algorithm, material.publicKeyOpenSsh, material.fingerprintSha256, material.privateKeyPem)
     }
@@ -90,6 +95,12 @@ class RoomKeyRepository(
         return UnlockedKey(privateKey, passphrase)
     }
 
+    private fun requireKeyProtection() {
+        if (secretStore.preferredProtection() == SecretProtection.NONE) {
+            throw SecretException(NEEDS_DEVICE_LOCK_MESSAGE)
+        }
+    }
+
     private suspend fun persist(
         name: String,
         algorithm: KeyAlgorithm,
@@ -98,25 +109,41 @@ class RoomKeyRepository(
         privatePem: ByteArray,
         passphrase: CharArray? = null,
     ): SshKeySummary {
+        // Decide protection once and hand it to put() so the stored alias always matches
+        // the flag we persist. A (preferredProtection == BIOMETRIC) just guarantees we can
+        // save; put() throws if the device actually has no lock.
+        val protection = secretStore.preferredProtection()
+        if (protection == SecretProtection.NONE) {
+            throw SecretException(NEEDS_DEVICE_LOCK_MESSAGE)
+        }
+        val requiresBiometric = protection == SecretProtection.BIOMETRIC
         val id = UUID.randomUUID().toString()
-        val secret = secretStore.put(
-            kind = SecretKind.PRIVATE_KEY,
-            plaintext = privatePem,
-            requireBiometric = true,
-            context = SecretContext(keyId = id, description = name),
-            prompt = "Protect SSH key $name",
-        )
-        privatePem.fill(0)
-        val passphraseSecret = if (passphrase != null && passphrase.isNotEmpty()) {
-            val bytes = passphrase.concatToString().toByteArray(Charsets.UTF_8)
-            val ref = secretStore.put(
-                kind = SecretKind.KEY_PASSPHRASE,
-                plaintext = bytes,
+        val secret = try {
+            secretStore.put(
+                kind = SecretKind.PRIVATE_KEY,
+                plaintext = privatePem,
                 requireBiometric = true,
                 context = SecretContext(keyId = id, description = name),
-                prompt = "Protect SSH key passphrase",
+                prompt = "Protect SSH key $name",
+                protectionOverride = protection,
             )
-            bytes.fill(0)
+        } finally {
+            privatePem.fill(0)
+        }
+        val passphraseSecret = if (passphrase != null && passphrase.isNotEmpty()) {
+            val bytes = passphrase.concatToString().toByteArray(Charsets.UTF_8)
+            val ref = try {
+                secretStore.put(
+                    kind = SecretKind.KEY_PASSPHRASE,
+                    plaintext = bytes,
+                    requireBiometric = true,
+                    context = SecretContext(keyId = id, description = name),
+                    prompt = "Protect SSH key passphrase",
+                    protectionOverride = protection,
+                )
+            } finally {
+                bytes.fill(0)
+            }
             ref.id
         } else {
             null
@@ -130,7 +157,7 @@ class RoomKeyRepository(
                 fingerprintSha256 = fingerprint,
                 privateKeySecretId = secret.id,
                 passphraseSecretId = passphraseSecret,
-                requiresBiometric = true,
+                requiresBiometric = requiresBiometric,
                 createdAt = System.currentTimeMillis(),
             ),
         )
@@ -140,7 +167,7 @@ class RoomKeyRepository(
             algorithm = algorithm,
             publicKeyOpenSsh = publicKey,
             fingerprintSha256 = fingerprint,
-            requiresBiometric = true,
+            requiresBiometric = requiresBiometric,
             usedByHostCount = 0,
             createdAt = Instant.now(),
         )

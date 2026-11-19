@@ -7,6 +7,7 @@ import androidx.fragment.app.FragmentActivity
 import com.dlawregiets.baassh.core.security.BiometricGate
 import com.dlawregiets.baassh.core.security.BiometricRequest
 import com.dlawregiets.baassh.core.security.BiometricResult
+import com.dlawregiets.baassh.core.security.deviceCredentialAuthenticators
 import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.crypto.Cipher
 import kotlin.coroutines.resume
@@ -19,7 +20,11 @@ class AndroidBiometricGate : BiometricGate {
     override suspend fun authenticate(request: BiometricRequest, cipher: Cipher?): BiometricResult {
         val host = activity ?: return BiometricResult.Unavailable("Open BaaSSH to authenticate")
         val manager = BiometricManager.from(host)
-        val allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG
+        val allowed = if (request.allowDeviceCredential) {
+            deviceCredentialAuthenticators()
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_STRONG
+        }
         val status = manager.canAuthenticate(allowed)
         if (status != BiometricManager.BIOMETRIC_SUCCESS) {
             return BiometricResult.Unavailable(reasonFor(status))
@@ -55,13 +60,15 @@ class AndroidBiometricGate : BiometricGate {
                     }
                 },
             )
-            val info = BiometricPrompt.PromptInfo.Builder()
+            val infoBuilder = BiometricPrompt.PromptInfo.Builder()
                 .setTitle(request.title)
                 .setSubtitle(request.subtitle)
-                .setNegativeButtonText(request.negativeButton)
                 .setAllowedAuthenticators(allowed)
                 .setConfirmationRequired(false)
-                .build()
+            if (!request.allowDeviceCredential) {
+                infoBuilder.setNegativeButtonText(request.negativeButton)
+            }
+            val info = infoBuilder.build()
             if (cipher != null) {
                 prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
             } else {
