@@ -1,0 +1,24 @@
+BaaSSH
+Copyright 2026 Dlawregiets
+
+This product includes software developed by third parties:
+
+- libghostty-vt (MIT License), Mitchell Hashimoto, Ghostty contributors
+- libssh2 1.11.1 (BSD-3-Clause), The libssh2 project
+- OpenSSL 3.5.9 (Apache License 2.0), The OpenSSL Project Authors
+- SQLCipher for Android 4.17.0 (BSD-3-Clause), Zetetic LLC; includes SQLite
+  (public domain) and LibTomCrypt (public domain / Unlicense)
+- Bouncy Castle 1.86 (MIT License), The Legion of the Bouncy Castle Inc.
+- stb_image 2.32 (MIT License / public domain), Sean Barrett and contributors
+- JetBrains Mono Nerd Font Mono 3.5.1 (SIL Open Font License 1.1), JetBrains;
+  patched by the Nerd Fonts project (MIT License)
+- iTerm2 Color Schemes terminal themes (MIT License), Mark Badolato and contributors
+- AndroidX, Jetpack Compose, Room, Biometric, Kotlin, kotlinx.coroutines
+  (Apache License 2.0), The Android Open Source Project and JetBrains
+
+The test-only Go SSH server uses github.com/gliderlabs/ssh (MIT) and
+github.com/creack/pty (MIT). It is not part of the distributed Android app.
+
+Full license texts ship inside the app and are shown under Settings > About >
+Open source licenses. The texts live in feature/settings/src/main/assets/licenses,
+app/src/main/assets/fonts, and app/src/main/assets/themes.

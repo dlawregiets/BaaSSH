@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <title>BaaSSH monochrome glyph</title>
+  <path d="M39,66V84M69,66V84M32,72H76M32,80H76" fill="none" stroke="#000000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M60,52L68,58M56,54L62,61M41,54L32,58M45,56L37,62" fill="none" stroke="#000000" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32,46a8,8 0 1,0 16,0a8,8 0 1,0 -16,0zM39,39a9,9 0 1,0 18,0a9,9 0 1,0 -18,0zM50,40a8,8 0 1,0 16,0a8,8 0 1,0 -16,0zM55,48a7,7 0 1,0 14,0a7,7 0 1,0 -14,0zM44,50a8,8 0 1,0 16,0a8,8 0 1,0 -16,0zM37,52a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM65.89,29.55A4.5,2.4 -50 1,1 60.11,36.45A4.5,2.4 -50 1,1 65.89,29.55z" fill="#000000"/>
+  <path d="M77.61,37.53A8,6 -18 1,1 62.39,42.47A8,6 -18 1,1 77.61,37.53zM70.5,35.5h2a1,1 0 0,1 1,1v2a1,1 0 0,1 -1,1h-2a1,1 0 0,1 -1,-1v-2a1,1 0 0,1 1,-1z" fill="#000000" fill-rule="evenodd"/>
+</svg>

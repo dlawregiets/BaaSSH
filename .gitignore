@@ -1,0 +1,31 @@
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+*.swp
+.codegraph/
+*.so
+*.a
+app/src/main/jniLibs/
+
+# Signing material
+*.jks
+*.p12
+*.keystore
+signing/
+
+# Built release APKs
+/apks/
+
+# Local Gradle daemon logs
+daemon-*.out.log
+
+# Local toolchains
+/.toolchains/
+
+# Local tool state
+.kandor.toml
+.projectmem/

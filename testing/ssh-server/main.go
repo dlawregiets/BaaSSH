@@ -1,0 +1,148 @@
+package main
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/pem"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/creack/pty"
+	"github.com/gliderlabs/ssh"
+	xssh "golang.org/x/crypto/ssh"
+)
+
+func main() {
+	addr := flag.String("addr", "0.0.0.0:2222", "listen address")
+	hostKeyPath := flag.String("host-key", "", "host private key path (generated if missing)")
+	authorizedKeysPath := flag.String("authorized-keys", "", "authorized_keys path (optional)")
+	password := flag.String("password", "baassh-test-password", "test password")
+	shell := flag.String("shell", "/bin/bash", "shell path")
+	flag.Parse()
+
+	if *hostKeyPath == "" {
+		log.Fatal("-host-key is required")
+	}
+	signer, hostKey, err := loadOrCreateHostKey(*hostKeyPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("host key: %s", xssh.FingerprintSHA256(hostKey))
+
+	var authorizedKeys []xssh.PublicKey
+	if *authorizedKeysPath != "" {
+		data, err := os.ReadFile(*authorizedKeysPath)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for len(data) > 0 {
+			key, _, _, rest, err := xssh.ParseAuthorizedKey(data)
+			if err != nil {
+				break
+			}
+			authorizedKeys = append(authorizedKeys, key)
+			data = rest
+		}
+		log.Printf("authorized keys: %d", len(authorizedKeys))
+	}
+
+	server := &ssh.Server{
+		Addr:    *addr,
+		Handler: handler(*shell),
+		PasswordHandler: func(ctx ssh.Context, pass string) bool {
+			return pass == *password
+		},
+		PublicKeyHandler: func(ctx ssh.Context, key ssh.PublicKey) bool {
+			for _, allowed := range authorizedKeys {
+				if bytes.Equal(key.Marshal(), allowed.Marshal()) {
+					return true
+				}
+			}
+			return false
+		},
+	}
+	server.AddHostKey(signer)
+	log.Printf("listening on %s", *addr)
+	log.Fatal(server.ListenAndServe())
+}
+
+func loadOrCreateHostKey(path string) (xssh.Signer, xssh.PublicKey, error) {
+	if data, err := os.ReadFile(path); err == nil {
+		signer, err := xssh.ParsePrivateKey(data)
+		if err != nil {
+			return nil, nil, err
+		}
+		return signer, signer.PublicKey(), nil
+	}
+	_, privateKey, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, nil, err
+	}
+	block, err := xssh.MarshalPrivateKey(privateKey, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, nil, err
+	}
+	if err := os.WriteFile(path, pem.EncodeToMemory(block), 0o600); err != nil {
+		return nil, nil, err
+	}
+	signer, err := xssh.NewSignerFromKey(privateKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	return signer, signer.PublicKey(), nil
+}
+
+func handler(shellPath string) ssh.Handler {
+	return func(sess ssh.Session) {
+		ptyReq, winCh, hasPty := sess.Pty()
+		cmd := exec.Command(shellPath, "-l")
+		if len(sess.Command()) > 0 {
+			cmd = exec.Command(shellPath, "-lc", strings.Join(sess.Command(), " "))
+		}
+		term := "xterm-256color"
+		if hasPty && ptyReq.Term != "" {
+			term = ptyReq.Term
+		}
+		cmd.Env = append(os.Environ(), "TERM="+term)
+		ptmx, err := pty.Start(cmd)
+		if err != nil {
+			fmt.Fprintln(sess, "pty error:", err)
+			sess.Exit(1)
+			return
+		}
+		defer ptmx.Close()
+
+		if hasPty {
+			_ = pty.Setsize(ptmx, &pty.Winsize{Rows: 24, Cols: 80})
+			go func() {
+				for win := range winCh {
+					_ = pty.Setsize(ptmx, &pty.Winsize{Rows: uint16(win.Height), Cols: uint16(win.Width)})
+				}
+			}()
+		}
+
+		go func() {
+			_, _ = io.Copy(ptmx, sess)
+		}()
+		_, _ = io.Copy(sess, ptmx)
+
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		select {
+		case <-done:
+		case <-time.After(500 * time.Millisecond):
+		}
+		sess.Exit(0)
+	}
+}

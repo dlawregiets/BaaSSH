@@ -1,0 +1,5 @@
+JetBrains Mono Nerd Font Mono v3.5.1
+Patched by the Nerd Fonts project (https://github.com/ryanoasis/nerd-fonts, MIT)
+from JetBrains Mono (https://github.com/JetBrains/JetBrainsMono).
+
+The font files are licensed under the SIL Open Font License 1.1; see OFL.txt.
