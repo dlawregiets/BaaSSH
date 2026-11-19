@@ -21,6 +21,20 @@ class TerminalModelsTest {
     }
 
     @Test
+    fun kittyPlaceholderCellIsDetected() {
+        val placeholder = TerminalCell(
+            text = TerminalCell.KITTY_PLACEHOLDER + "\u0305\u0305",
+            width = 1,
+            foreground = 0,
+            background = 0,
+            style = 0,
+        )
+        assertEquals(0x10EEEE, TerminalCell.KITTY_PLACEHOLDER.codePointAt(0))
+        assertTrue(placeholder.isKittyPlaceholder)
+        assertEquals(false, TerminalCell("x", 1, 0, 0, 0).isKittyPlaceholder)
+    }
+
+    @Test
     fun frameCellUsesRowMajorOrder() {
         val cells = (0 until 6).map { TerminalCell("$it", 1, 0, 0, 0) }
         val frame = TerminalFrame(

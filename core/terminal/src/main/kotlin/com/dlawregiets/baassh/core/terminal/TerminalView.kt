@@ -197,18 +197,25 @@ class TerminalView @JvmOverloads constructor(
             )
         }
 
+        for (row in 0 until currentFrame.rows) {
+            val y = row * cellHeight
+            for (col in 0 until currentFrame.cols) {
+                val cell = currentFrame.cell(row, col) ?: continue
+                if (cell.background == DEFAULT_BG) continue
+                val x = col * cellWidth
+                terminalPaint.color = mapColor(cell.background)
+                terminalPaint.style = Paint.Style.FILL
+                canvas.drawRect(x, y, x + cellWidth * max(1, cell.width), y + cellHeight, terminalPaint)
+            }
+        }
+
         drawImages(canvas, currentFrame, behindText = true)
         for (row in 0 until currentFrame.rows) {
             val y = row * cellHeight
             for (col in 0 until currentFrame.cols) {
                 val cell = currentFrame.cell(row, col) ?: continue
+                if (cell.text.isEmpty() || cell.width == 0 || cell.invisible || cell.isKittyPlaceholder) continue
                 val x = col * cellWidth
-                if (cell.background != DEFAULT_BG) {
-                    terminalPaint.color = mapColor(cell.background)
-                    terminalPaint.style = Paint.Style.FILL
-                    canvas.drawRect(x, y, x + cellWidth * max(1, cell.width), y + cellHeight, terminalPaint)
-                }
-                if (cell.text.isEmpty() || cell.width == 0 || cell.invisible) continue
                 terminalPaint.style = Paint.Style.FILL
                 terminalPaint.color = mapColor(cell.foreground)
                 terminalPaint.typeface = when {
@@ -248,7 +255,7 @@ class TerminalView @JvmOverloads constructor(
             else -> canvas.drawRect(x, y, x + cellWidth, y + cellHeight, terminalPaint)
         }
         val cursorCell = frame.cell(frame.cursorRow, frame.cursorCol)
-        if (cursorCell != null && cursorCell.text.isNotEmpty()) {
+        if (cursorCell != null && cursorCell.text.isNotEmpty() && !cursorCell.isKittyPlaceholder) {
             terminalPaint.color = mapColor(BG)
             canvas.drawText(cursorCell.text, x, y + baselineOffset, terminalPaint)
         }
@@ -259,13 +266,22 @@ class TerminalView @JvmOverloads constructor(
         val sorted = frame.images
             .filter { if (behindText) it.z < 0 else it.z >= 0 }
             .sortedWith(compareBy<TerminalImagePlacement> { it.layer }.thenBy { it.z })
+        // The engine lays images out with integer cell sizes while the view uses the exact
+        // fractional font metrics. Scale pixel extents into view space so per-row placements
+        // (Unicode placeholders, as forced by tmux) tile without gaps.
+        val scaleX = cellWidth / cellWidth.toInt().coerceAtLeast(1)
+        val scaleY = cellHeight / cellHeight.toInt().coerceAtLeast(1)
         for (image in sorted) {
             val bitmap = imageBitmap(image) ?: continue
+            val left = image.col * cellWidth + image.offsetX * scaleX
+            val top = image.row * cellHeight + image.offsetY * scaleY
+            // Round each edge so neighbouring strips share an exact pixel boundary instead of
+            // both anti-aliasing a fractional one into a faint line.
             val dst = RectF(
-                image.col * cellWidth + image.offsetX,
-                image.row * cellHeight + image.offsetY,
-                image.col * cellWidth + image.offsetX + image.width,
-                image.row * cellHeight + image.offsetY + image.height,
+                kotlin.math.round(left),
+                kotlin.math.round(top),
+                kotlin.math.round(left + image.width * scaleX),
+                kotlin.math.round(top + image.height * scaleY),
             )
             val src = android.graphics.Rect(
                 image.sourceX,

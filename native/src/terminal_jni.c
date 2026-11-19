@@ -109,6 +109,41 @@ static bool decode_png(void *userdata,
   return true;
 }
 
+/*
+ * Copies stored Kitty image pixels into `out` as RGBA8888. Images transmitted
+ * as raw RGB, gray, or gray+alpha (e.g. `kitty icat` inside tmux sends f=24)
+ * are stored in that format, while the view always consumes RGBA. Returns the
+ * byte count written, -needed when `out` is too small, or -1 on bad input.
+ */
+static jint copy_pixels_as_rgba(GhosttyKittyImageFormat format, const uint8_t *src,
+                                size_t src_len, uint32_t width, uint32_t height,
+                                uint8_t *out, jlong capacity) {
+  size_t bpp;
+  switch (format) {
+    case GHOSTTY_KITTY_IMAGE_FORMAT_RGBA: bpp = 4; break;
+    case GHOSTTY_KITTY_IMAGE_FORMAT_RGB: bpp = 3; break;
+    case GHOSTTY_KITTY_IMAGE_FORMAT_GRAY_ALPHA: bpp = 2; break;
+    case GHOSTTY_KITTY_IMAGE_FORMAT_GRAY: bpp = 1; break;
+    default: return -1;
+  }
+  if (width == 0 || height == 0 || width > MAX_IMAGE_DIM || height > MAX_IMAGE_DIM) return -1;
+  size_t count = (size_t)width * height;
+  if (src_len < count * bpp) return -1;
+  size_t needed = count * 4;
+  if ((jlong)needed > capacity) return -(jint)needed;
+  for (size_t i = 0; i < count; i++) {
+    const uint8_t *s = src + i * bpp;
+    uint8_t *d = out + i * 4;
+    switch (bpp) {
+      case 4: d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = s[3]; break;
+      case 3: d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = 0xff; break;
+      case 2: d[0] = d[1] = d[2] = s[0]; d[3] = s[1]; break;
+      default: d[0] = d[1] = d[2] = s[0]; d[3] = 0xff; break;
+    }
+  }
+  return (jint)needed;
+}
+
 JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
   (void)vm;
   (void)reserved;
@@ -707,15 +742,21 @@ Java_com_dlawregiets_baassh_core_terminal_NativeTerminal_imagePixels(
   }
   GhosttyKittyGraphicsImage image = ghostty_kitty_graphics_image(graphics, (uint32_t)image_id);
   if (!image) return -1;
+  uint32_t width = 0, height = 0;
+  GhosttyKittyImageFormat format = GHOSTTY_KITTY_IMAGE_FORMAT_RGBA;
   GhosttyString pixels = {0};
-  if (ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &pixels) !=
-          GHOSTTY_SUCCESS ||
+  GhosttyKittyGraphicsImageData keys[] = {
+      GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH,
+      GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT,
+      GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_FORMAT,
+      GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS,
+  };
+  void *values[] = {&width, &height, &format, &pixels};
+  if (ghostty_kitty_graphics_image_get_multi(image, 4, keys, values, NULL) != GHOSTTY_SUCCESS ||
       !pixels.ptr || pixels.len == 0) {
     return -1;
   }
-  if ((jlong)pixels.len > capacity) return -(jint)pixels.len;
-  memcpy(out, pixels.ptr, pixels.len);
-  return (jint)pixels.len;
+  return copy_pixels_as_rgba(format, pixels.ptr, pixels.len, width, height, out, capacity);
 }
 
 JNIEXPORT jboolean JNICALL

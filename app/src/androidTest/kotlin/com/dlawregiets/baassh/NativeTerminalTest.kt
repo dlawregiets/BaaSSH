@@ -48,6 +48,46 @@ class NativeTerminalTest {
     }
 
     @Test
+    fun nativeEngineRendersKittyUnicodePlaceholderImage() {
+        val bytes = java.util.Base64.getDecoder().decode(
+            "DRtfR2E9VCxxPTIsZj0xMDAsVT0xLHM9MSx2PTEsWD00LGM9MSxyPTEsaT0xMjIwNjAzNTIxO2lWQk9SdzBLR2dv" +
+                "QUFBQU5TVWhFVWdBQUFBRUFBQUFCQ0FZQUFBQWZGY1NKQUFBQURVbEVRVlI0Mm1QNHo4RHdId0FGQUFIL1ZzY3ZE" +
+                "UUFBQUFCSlJVNUVya0pnZ2cbXBtbMzg6MjoxOTI6MjM4OjEyOW0gICAgICAgICAgICAgICAgICAgICAgICAg" +
+                "ICAgICAgICAgICAgICD0jruuzIXMhduZG1szOW0K",
+        )
+        val engine = TerminalEngine(initialCols = 80, initialRows = 24, cellWidth = 10, cellHeight = 20)
+        assertTrue(engine.isValid)
+        engine.feed(bytes)
+
+        val frame = engine.renderFrame()
+        assertNotNull(frame)
+        val rendered = frame!!
+        val image = rendered.images.firstOrNull { it.imageId == 1220603521 }
+        assertNotNull(image)
+        assertTrue(image!!.z < 0)
+        assertTrue(rendered.cells.any { it.isKittyPlaceholder })
+        engine.close()
+    }
+
+    @Test
+    fun nativeEngineExpandsRgbKittyImageToRgba() {
+        // kitty icat sends raw zlib'd RGB (f=24) instead of PNG when running inside tmux.
+        // Two RGB pixels: red, blue.
+        val engine = TerminalEngine(initialCols = 80, initialRows = 24, cellWidth = 10, cellHeight = 20)
+        assertTrue(engine.isValid)
+        engine.feed("\u001b_Ga=T,t=d,f=24,i=77,s=2,v=1,q=2;/wAAAAD/\u001b\\")
+
+        assertEquals(2 to 1, engine.imageInfo(77))
+        val pixels = engine.imagePixels(77)
+        assertNotNull(pixels)
+        assertEquals(
+            listOf(255, 0, 0, 255, 0, 0, 255, 255),
+            pixels!!.map { it.toInt() and 0xff },
+        )
+        engine.close()
+    }
+
+    @Test
     fun nativeEngineResizeKeepsWorking() {
         val engine = TerminalEngine(initialCols = 80, initialRows = 24, cellWidth = 10, cellHeight = 20)
         engine.feed("hello")

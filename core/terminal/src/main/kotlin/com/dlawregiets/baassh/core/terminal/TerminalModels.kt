@@ -16,8 +16,10 @@ data class TerminalCell(
     val invisible: Boolean get() = style and STYLE_INVISIBLE != 0
     val overline: Boolean get() = style and STYLE_OVERLINE != 0
     val selected: Boolean get() = style and STYLE_SELECTED != 0
+    val isKittyPlaceholder: Boolean get() = text.startsWith(KITTY_PLACEHOLDER)
 
     companion object {
+        const val KITTY_PLACEHOLDER = "\uDBFB\uDEEE"
         const val STYLE_BOLD = 1
         const val STYLE_ITALIC = 2
         const val STYLE_DIM = 4
