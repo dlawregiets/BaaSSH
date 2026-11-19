@@ -221,12 +221,7 @@ private fun ShortcutRow(
                     shortcut.action == ShortcutAction.CTRL -> "Modifier key: one-shot CTRL"
                     shortcut.action == ShortcutAction.ALT -> "Modifier key: one-shot ALT"
                     shortcut.action == ShortcutAction.PASTE -> "Pastes the clipboard"
-                    else -> shortcut.payload
-                        .replace("\u001b", "ESC ")
-                        .replace("\u0001", "Ctrl-A ")
-                        .replace("\u0005", "Ctrl-E ")
-                        .replace("\n", "⏎")
-                        .take(32)
+                    else -> ShortcutKeys.describePayload(shortcut.payload)
                 },
                 color = BaasshColors.Dim,
                 style = MaterialTheme.typography.labelSmall,
@@ -321,6 +316,9 @@ private fun DragHandle(
 private fun AddShortcutDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
     var label by remember { mutableStateOf("") }
     var payload by remember { mutableStateOf("") }
+    var keys by remember { mutableStateOf("") }
+    val parsed = remember(keys) { if (keys.isBlank()) null else ShortcutKeys.parse(keys) }
+    val canAdd = label.isNotBlank() && (if (keys.isBlank()) payload.isNotEmpty() else parsed != null)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add custom key") },
@@ -334,12 +332,32 @@ private fun AddShortcutDialog(onDismiss: () -> Unit, onAdd: (String, String) -> 
                     label = { Text("Text to send") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    keys,
+                    { keys = it },
+                    label = { Text("Keys, e.g. ctrl-a d") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.height(6.dp))
-                Text("Use the shortcut bar for named keys. Custom actions send text.", color = BaasshColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                if (keys.isBlank()) {
+                    Text("Use the shortcut bar for named keys. Custom actions send text.", color = BaasshColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                } else if (parsed != null) {
+                    Text(
+                        "Sends: ${ShortcutKeys.describePayload(ShortcutKeys.toPayload(parsed))}",
+                        color = BaasshColors.Cyan,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                } else {
+                    Text("Can't parse those keys. Try ctrl-a, alt-x, esc, or plain characters.", color = BaasshColors.Red, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (label.isNotBlank() && payload.isNotEmpty()) onAdd(label, payload) }) {
+            TextButton(onClick = {
+                if (canAdd) onAdd(label, if (keys.isBlank()) payload else ShortcutKeys.toPayload(parsed!!))
+            }) {
                 Text("Add", color = BaasshColors.Cyan)
             }
         },

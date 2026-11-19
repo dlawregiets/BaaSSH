@@ -47,7 +47,7 @@ License: Apache-2.0. See `LICENSE` and `NOTICE`.
 - Optional biometric app lock.
 - Color themes, configurable font and size, scrollback, mouse and focus
   reporting, text selection and copy, and bracketed paste.
-- Customizable shortcut bar with one-shot CTRL and ALT.
+- Customizable shortcut bar with one-shot CTRL and ALT. Custom keys can send keystroke combos such as ctrl-a d.
 - `minSdk 28`, `targetSdk 36`; `arm64-v8a` and `x86_64`.
 
 ## Requirements
