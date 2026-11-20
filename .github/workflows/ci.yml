@@ -80,9 +80,16 @@ jobs:
 
       - name: Build native toolchains
         run: |
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
-          echo "CMAKE=$ANDROID_HOME/cmake/3.31.6/bin/cmake" >> "$GITHUB_ENV"
-          echo "NINJA=$(command -v ninja)" >> "$GITHUB_ENV"
+          # Export for this step as well: $GITHUB_ENV only affects later steps, and
+          # the runner pre-sets ANDROID_NDK_HOME to its bundled NDK.
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          export CMAKE="$ANDROID_HOME/cmake/3.31.6/bin/cmake"
+          export NINJA="$(command -v ninja)"
+          {
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+            echo "CMAKE=$CMAKE"
+            echo "NINJA=$NINJA"
+          } >> "$GITHUB_ENV"
           ./scripts/build-toolchains.sh
 
       # The terminal/instrumented tests run on an x86_64 emulator.

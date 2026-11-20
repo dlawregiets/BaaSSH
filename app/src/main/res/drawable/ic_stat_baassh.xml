@@ -4,12 +4,12 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Monochrome status-bar glyph: white sheep head, no background. -->
+    <!-- Monochrome status-bar glyph: the fence from the logo, no background. -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M4,10 a3.2,3.2 0 0 1 4,-3 a3.4,3.4 0 0 1 7,0 a3.2,3.2 0 0 1 4,3 a4.5,4.5 0 0 1 2,4 v3 a5,5 0 0 1 -5,5 H7 a5,5 0 0 1 -5,-5 v-3 a4.5,4.5 0 0 1 2,-4 z M8,11 h2 v2 H8 z M13,11 h2 v2 h-2 z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M0.8,15 a2.4,1.7 0 1 0 4.8,0 a2.4,1.7 0 1 0 -4.8,0z M18.4,15 a2.4,1.7 0 1 0 4.8,0 a2.4,1.7 0 1 0 -4.8,0z" />
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M2,10H22M2,17H22M5,8V21M12,8V21M19,8V21M3,8L5,5L7,8M10,8L12,5L14,8M17,8L19,5L21,8" />
 </vector>

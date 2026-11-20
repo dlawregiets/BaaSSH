@@ -59,6 +59,9 @@ class SessionService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_baassh)
+            // Dark badge so the small icon sits in a black circle instead of the
+            // system's default light one (Android 12+ notification template).
+            .setColor(0xFF05070B.toInt())
             .setContentTitle(if (count == 1) "1 SSH session connected" else "$count SSH sessions connected")
             .setContentText("BaaSSH keeps sessions alive in the background.")
             .setContentIntent(open)
