@@ -34,7 +34,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.dlawregiets.baassh.core.designsystem.BaasshButton
 import com.dlawregiets.baassh.core.designsystem.BaasshCard
-import com.dlawregiets.baassh.core.designsystem.BaasshChip
 import com.dlawregiets.baassh.core.designsystem.BaasshColors
 import com.dlawregiets.baassh.core.model.AuthMode
 import com.dlawregiets.baassh.core.model.HostProfile
@@ -135,16 +134,6 @@ fun HostEditorScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(10.dp))
-            BaasshCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Protocol", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.weight(1f))
-                    BaasshChip("SSH", BaasshColors.Cyan, BaasshColors.SurfaceHigh)
-                }
-                Spacer(Modifier.height(4.dp))
-                Text("SSH only in v1. Mosh is not part of this build.", color = BaasshColors.Muted, style = MaterialTheme.typography.bodyMedium)
-            }
             Spacer(Modifier.height(10.dp))
             BaasshCard {
                 Text("Authentication", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
