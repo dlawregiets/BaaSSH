@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.dlawregiets.baassh.core.designsystem.BaasshButton
 import com.dlawregiets.baassh.core.designsystem.BaasshColors
-import com.dlawregiets.baassh.core.designsystem.BaasshMark
+import com.dlawregiets.baassh.core.designsystem.BaasshFenceMark
 import com.dlawregiets.baassh.core.security.AppLockController
 import com.dlawregiets.baassh.core.security.BiometricResult
 import kotlinx.coroutines.launch
@@ -61,7 +61,7 @@ fun LockScreen(appLock: AppLockController) {
                     .background(BaasshColors.Surface, RoundedCornerShape(24.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                BaasshMark(58.dp)
+                BaasshFenceMark(58.dp)
             }
             Spacer(Modifier.height(24.dp))
             Text("BaaSSH", style = MaterialTheme.typography.displayLarge, color = BaasshColors.Text)
