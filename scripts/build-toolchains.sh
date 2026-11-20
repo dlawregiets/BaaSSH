@@ -73,7 +73,20 @@ ensure_zig() {
     local archive="$SRC/zig-$ZIG_VERSION.tar.xz"
     download "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz" \
         "$archive" "$ZIG_SHA256"
-    tar -xJf "$archive" -C "$ROOT/.toolchains"
+    # The archive's top dir is zig-<arch>-linux-<version>/, not zig-<version>/,
+    # so extract aside and install the binary at the canonical $ZIG path.
+    local dest_dir
+    dest_dir="$(dirname "$ZIG")"
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    tar -xJf "$archive" -C "$tmp_dir"
+    local zig_bin
+    zig_bin="$(find "$tmp_dir" -maxdepth 2 -name zig -type f | head -n 1)"
+    [[ -n "$zig_bin" ]] || die "Zig archive did not contain a zig binary"
+    mkdir -p "$dest_dir"
+    cp "$zig_bin" "$ZIG"
+    chmod +x "$ZIG"
+    rm -rf "$tmp_dir"
     [[ -x "$ZIG" ]] || die "Zig extraction did not produce $ZIG"
 }
 
