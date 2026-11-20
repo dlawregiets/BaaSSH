@@ -67,14 +67,17 @@ download() {
 }
 
 ensure_zig() {
-    if [[ -x "$ZIG" ]]; then
+    # Zig finds its lib/ relative to the executable, so the whole install tree
+    # must sit at the canonical path. A lone binary fails with "unable to find
+    # zig installation directory from executable path".
+    if [[ -x "$ZIG" && -d "$(dirname "$ZIG")/lib" ]]; then
         return
     fi
     local archive="$SRC/zig-$ZIG_VERSION.tar.xz"
     download "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz" \
         "$archive" "$ZIG_SHA256"
     # The archive's top dir is zig-<arch>-linux-<version>/, not zig-<version>/,
-    # so extract aside and install the binary at the canonical $ZIG path.
+    # so extract aside and install the whole tree at the canonical directory.
     local dest_dir
     dest_dir="$(dirname "$ZIG")"
     local tmp_dir
@@ -83,9 +86,9 @@ ensure_zig() {
     local zig_bin
     zig_bin="$(find "$tmp_dir" -maxdepth 2 -name zig -type f | head -n 1)"
     [[ -n "$zig_bin" ]] || die "Zig archive did not contain a zig binary"
+    rm -rf "$dest_dir"
     mkdir -p "$dest_dir"
-    cp "$zig_bin" "$ZIG"
-    chmod +x "$ZIG"
+    cp -a "$(dirname "$zig_bin")/." "$dest_dir/"
     rm -rf "$tmp_dir"
     [[ -x "$ZIG" ]] || die "Zig extraction did not produce $ZIG"
 }
