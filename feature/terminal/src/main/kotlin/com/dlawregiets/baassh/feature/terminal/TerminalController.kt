@@ -12,6 +12,7 @@ import com.dlawregiets.baassh.core.terminal.TerminalView
 import com.dlawregiets.baassh.core.transport.SshSession
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -66,7 +67,15 @@ class TerminalController(
     private val debugMode: Boolean = false,
 ) {
     private val appContext = context.applicationContext
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main.immediate +
+            // Any error thrown by a background session/agent coroutine must not tear
+            // down the app. Log it; connectInternal also maps failures to a visible
+            // tab error via update.
+            CoroutineExceptionHandler { _, e ->
+                android.util.Log.w("BaasshConnect", "uncaught error in terminal controller", e)
+            },
+    )
     private val _tabs = MutableStateFlow<List<TerminalTabUi>>(emptyList())
     val tabs: StateFlow<List<TerminalTabUi>> = _tabs.asStateFlow()
     private val _activeId = MutableStateFlow<String?>(null)
@@ -154,7 +163,25 @@ class TerminalController(
     }
 
     fun connect(host: HostProfile) {
-        scope.launch { connectInternal(host) }
+        scope.launch {
+            try {
+                connectInternal(host)
+            } catch (e: Throwable) {
+                // A failure here (unreachable host, socket error, cancelled prompt,
+                // auth/native error) must surface as a tab error, not crash the process.
+                android.util.Log.w("BaasshConnect", "connect failed for ${host.name}", e)
+                _tabs.value = _tabs.value.map {
+                    if (it.host?.id?.value == host.id.value && it.state == "connecting") {
+                        it.copy(
+                            state = "failed",
+                            error = "Connection failed: ${e.message ?: e.javaClass.simpleName}",
+                        )
+                    } else {
+                        it
+                    }
+                }
+            }
+        }
     }
 
     fun reconnect(tab: TerminalTabUi) {
