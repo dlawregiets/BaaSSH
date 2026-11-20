@@ -56,6 +56,13 @@ class TerminalView @JvmOverloads constructor(
     private var downY = 0f
     private var mouseCapturedAtDown = false
     private var selectionMode = false
+    private var tapCandidate = false
+    // True from the moment a selection is started until it is cleared. While it is
+    // live the engine resize is deferred so an IME/layout change cannot reflow the
+    // grid out from under the selection anchor mid-gesture.
+    private var hasSelection = false
+    private var pendingCols = 0
+    private var pendingRows = 0
     private val longPressRunnable = Runnable {
         // Even when the remote app owns the mouse, long-press must reach text
         // selection; release the synthetic press first so it is not left stuck.
@@ -64,6 +71,7 @@ class TerminalView @JvmOverloads constructor(
             mouseDown = false
         }
         mouseCapturedAtDown = false
+        tapCandidate = false
         startSelection()
     }
     private val animationRunnable = Runnable {
@@ -102,6 +110,12 @@ class TerminalView @JvmOverloads constructor(
                 cellWidth = cellWidth.toInt().coerceAtLeast(1),
                 cellHeight = cellHeight.toInt().coerceAtLeast(1),
             )
+        } else if (hasSelection) {
+            // Keep the grid frozen while a selection is live; a resize here would
+            // reflow rows and move the selection under the finger. Re-apply after
+            // clearSelection().
+            pendingCols = cols
+            pendingRows = rows
         } else {
             current.resize(cols, rows, cellWidth.toInt(), cellHeight.toInt())
         }
@@ -116,7 +130,9 @@ class TerminalView @JvmOverloads constructor(
             pendingInput.reset()
             feed(buffered)
         }
-        resizeSink?.invoke(cols, rows, w, h)
+        if (current == null || !hasSelection) {
+            resizeSink?.invoke(cols, rows, w, h)
+        }
         invalidate()
     }
 
@@ -329,7 +345,7 @@ class TerminalView @JvmOverloads constructor(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 requestFocus()
-                showSoftInput()
+                tapCandidate = true
                 lastTouchY = event.y
                 downX = event.x
                 downY = event.y
@@ -348,6 +364,7 @@ class TerminalView @JvmOverloads constructor(
                 }
                 if (abs(event.x - downX) > 12f || abs(event.y - downY) > 12f) {
                     removeCallbacks(longPressRunnable)
+                    tapCandidate = false
                 }
                 val sent = mouseDown && sendMouse(MOUSE_MOTION, MOUSE_LEFT, event)
                 if (!sent) scrollFromDrag(event)
@@ -362,6 +379,8 @@ class TerminalView @JvmOverloads constructor(
                 }
                 if (mouseDown) sendMouse(MOUSE_RELEASE, MOUSE_LEFT, event)
                 mouseDown = false
+                if (event.actionMasked == MotionEvent.ACTION_UP && tapCandidate) showSoftInput()
+                tapCandidate = false
             }
         }
         return true
@@ -404,8 +423,10 @@ class TerminalView @JvmOverloads constructor(
         val row = (downY / cellHeight.coerceAtLeast(1f)).toInt().coerceAtLeast(0)
         val col = (downX / cellWidth.coerceAtLeast(1f)).toInt().coerceAtLeast(0)
         if (current.selectWord(row, col)) {
-            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
-            imm?.hideSoftInputFromWindow(windowToken, 0)
+            // Leave the IME state untouched: if the keyboard was open it stays open,
+            // if closed it stays closed. Toggling it here would resize the terminal
+            // and reflow the grid out from under the selection anchor.
+            hasSelection = true
             selectionMode = true
             postInvalidateOnAnimation()
             onSelectionChanged?.invoke(current.selectionText())
@@ -421,9 +442,24 @@ class TerminalView @JvmOverloads constructor(
 
     fun clearSelection() {
         engine?.clearSelection()
+        hasSelection = false
         selectionMode = false
+        applyPendingResize()
         postInvalidateOnAnimation()
         onSelectionChanged?.invoke(null)
+    }
+
+    private fun applyPendingResize() {
+        val current = engine ?: return
+        if (pendingCols > 0 && pendingRows > 0) {
+            val cols = pendingCols
+            val rows = pendingRows
+            pendingCols = 0
+            pendingRows = 0
+            if (current.resize(cols, rows, cellWidth.toInt().coerceAtLeast(1), cellHeight.toInt().coerceAtLeast(1))) {
+                resizeSink?.invoke(cols, rows, width, height)
+            }
+        }
     }
 
     private fun scrollFromDrag(event: MotionEvent) {

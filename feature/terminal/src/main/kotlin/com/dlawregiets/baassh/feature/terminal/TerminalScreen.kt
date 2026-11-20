@@ -149,54 +149,63 @@ fun TerminalScreen(
                 active.state in setOf("saved", "closed", "offline", "auth failed", "shell failed"),
             onReconnect = { active?.let(controller::reconnect) },
         )
-        if (active != null) {
-            key(active.id) {
-                AndroidView(
-                    factory = { active.view },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                )
-            }
-        } else {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    BaasshMark(92.dp)
-                    Spacer(Modifier.height(8.dp))
-                    Text("No open sessions", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(6.dp))
-                    Text("Connect to a host from the Hosts tab.", color = BaasshColors.Dim, style = MaterialTheme.typography.bodyMedium)
+        // Wrap the terminal and the selection strip in one Box so the strip can overlay
+        // the terminal instead of changing its measured size. Adding/removing the strip
+        // must not resize the terminal, or it would reflow the grid and clear the
+        // selection the user is still dragging.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            if (active != null) {
+                key(active.id) {
+                    AndroidView(
+                        factory = { active.view },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        BaasshMark(92.dp)
+                        Spacer(Modifier.height(8.dp))
+                        Text("No open sessions", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Connect to a host from the Hosts tab.", color = BaasshColors.Dim, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
-        }
-        selectedText?.let { text ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .background(BaasshColors.Surface)
-                    .border(1.dp, BaasshColors.Line)
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${text.length} chars selected", color = BaasshColors.Muted, style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.weight(1f))
-                Text(
-                    "Copy",
-                    color = BaasshColors.Cyan,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.clickable {
-                        clipboard.setText(AnnotatedString(text))
-                        active?.view?.clearSelection()
-                    },
-                )
-                Spacer(Modifier.size(14.dp))
-                Text(
-                    "Cancel",
-                    color = BaasshColors.Dim,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.clickable { active?.view?.clearSelection() },
-                )
+            selectedText?.let { text ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .height(34.dp)
+                        .background(BaasshColors.Surface)
+                        .border(1.dp, BaasshColors.Line)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("${text.length} chars selected", color = BaasshColors.Muted, style = MaterialTheme.typography.labelSmall)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        "Copy",
+                        color = BaasshColors.Cyan,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.clickable {
+                            clipboard.setText(AnnotatedString(text))
+                            active?.view?.clearSelection()
+                        },
+                    )
+                    Spacer(Modifier.size(14.dp))
+                    Text(
+                        "Cancel",
+                        color = BaasshColors.Dim,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.clickable { active?.view?.clearSelection() },
+                    )
+                }
             }
         }
         ShortcutBar(

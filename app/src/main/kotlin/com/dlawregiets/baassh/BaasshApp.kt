@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
@@ -29,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -71,8 +68,6 @@ fun BaasshApp(container: AppContainer) {
     var tabIndex by rememberSaveable { mutableIntStateOf(0) }
     var showShortcuts by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
-    val density = LocalDensity.current
-    val imeVisible = WindowInsets.ime.getBottom(density) > 0
     val tab = RootTab.entries[tabIndex]
 
     BackHandler {
@@ -87,19 +82,22 @@ fun BaasshApp(container: AppContainer) {
 
     Scaffold(
         containerColor = BaasshColors.Void,
+        // Lift the whole scaffold (content and bottom bar) above the keyboard so the
+        // terminal resizes exactly once per IME transition; the bar never hides and
+        // reappears, which would cause a second layout jump. Insets are handled only
+        // here (imePadding) - manifest adjustResize is gone and edge-to-edge is on.
+        modifier = Modifier.imePadding(),
         bottomBar = {
-            if (!imeVisible) {
-                RootBottomBar(
-                    selected = tab,
-                    onSelect = {
-                        showShortcuts = false
-                        tabIndex = it.ordinal
-                    },
-                )
-            }
+            RootBottomBar(
+                selected = tab,
+                onSelect = {
+                    showShortcuts = false
+                    tabIndex = it.ordinal
+                },
+            )
         },
     ) { padding ->
-        Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
+        Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
             if (showShortcuts) {
                 ShortcutEditorScreen(
                     repository = container.shortcutRepository,
