@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Black outline sheep: soft bumpy wool cloud, head, ear, legs.
+         Wool fill is white so internal overlaps stay clean on a white tile. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#0B1018"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M62.9,43.3Q63.3,44.2 63.5,45.1Q63.6,46.1 63.3,46.9Q63.1,47.8 62.5,48.6Q61.8,49.3 61.0,50.1Q60.2,50.8 59.5,51.5Q58.7,52.2 58.0,53.0Q57.4,53.8 56.8,54.6Q56.2,55.5 55.6,56.3Q54.9,57.1 54.2,57.7Q53.4,58.3 52.4,58.5Q51.5,58.7 50.4,58.6Q49.4,58.5 48.3,58.2Q47.3,57.9 46.2,57.7Q45.1,57.4 44.1,57.3Q43.0,57.2 41.9,57.1Q40.8,57.1 39.7,57.0Q38.6,56.9 37.7,56.5Q36.7,56.2 36.1,55.6Q35.4,54.9 35.0,54.0Q34.6,53.1 34.3,52.2Q34.0,51.2 33.7,50.2Q33.5,49.2 33.0,48.3Q32.6,47.4 32.1,46.5Q31.6,45.6 31.1,44.7Q30.7,43.8 30.5,42.9Q30.4,41.9 30.7,41.1Q30.9,40.2 31.5,39.4Q32.2,38.7 33.0,37.9Q33.8,37.2 34.5,36.5Q35.3,35.8 36.0,35.0Q36.6,34.2 37.2,33.4Q37.8,32.5 38.4,31.7Q39.1,30.9 39.8,30.3Q40.6,29.7 41.6,29.5Q42.5,29.3 43.6,29.4Q44.6,29.5 45.7,29.8Q46.7,30.1 47.8,30.3Q48.9,30.6 49.9,30.7Q51.0,30.8 52.1,30.9Q53.2,30.9 54.3,31.0Q55.4,31.1 56.3,31.5Q57.3,31.8 57.9,32.4Q58.6,33.1 59.0,34.0Q59.4,34.9 59.7,35.8Q60.0,36.8 60.3,37.8Q60.5,38.8 61.0,39.7Q61.4,40.6 61.9,41.5Q62.4,42.4 62.9,43.3z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#0B1018"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M81.08,41.37A8.5,6.5 -18 1,1 64.92,46.63A8.5,6.5 -18 1,1 81.08,41.37z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#0B1018"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M68.89,31.55A4.5,2.6 -50 1,1 63.11,38.45A4.5,2.6 -50 1,1 68.89,31.55z" />
+    <path
+        android:fillColor="#0B1018"
+        android:pathData="M71,42h3v3h-3z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0B1018"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M43,60V74M57,60V74" />
+</vector>

@@ -24,8 +24,8 @@ android {
         applicationId = "com.dlawregiets.baassh"
         minSdk = 28
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.6.18"
+        versionCode = 26
+        versionName = "0.6.25"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

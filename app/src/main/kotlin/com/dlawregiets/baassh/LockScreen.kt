@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.dlawregiets.baassh.core.designsystem.BaasshButton
 import com.dlawregiets.baassh.core.designsystem.BaasshColors
-import com.dlawregiets.baassh.core.designsystem.BaasshFenceMark
+import com.dlawregiets.baassh.core.designsystem.BaasshSheepOutlineMark
 import com.dlawregiets.baassh.core.security.AppLockController
 import com.dlawregiets.baassh.core.security.BiometricResult
 import kotlinx.coroutines.launch
@@ -58,10 +59,11 @@ fun LockScreen(appLock: AppLockController) {
             Box(
                 modifier = Modifier
                     .size(82.dp)
-                    .background(BaasshColors.Surface, RoundedCornerShape(24.dp)),
+                    // White tile: the outline mark is black on white.
+                    .background(Color.White, RoundedCornerShape(24.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                BaasshFenceMark(58.dp)
+                BaasshSheepOutlineMark(58.dp)
             }
             Spacer(Modifier.height(24.dp))
             Text("BaaSSH", style = MaterialTheme.typography.displayLarge, color = BaasshColors.Text)

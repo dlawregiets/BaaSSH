@@ -2,14 +2,33 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- Monochrome status-bar glyph: the fence from the logo, no background. -->
-    <path
-        android:fillColor="#00000000"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="2"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M2,10H22M2,17H22M5,8V21M12,8V21M19,8V21M3,8L5,5L7,8M10,8L12,5L14,8M17,8L19,5L21,8" />
+    android:viewportWidth="62"
+    android:viewportHeight="62">
+    <!-- Status-bar glyph: the launcher's monochrome sheep, cropped from the
+         108-unit adaptive artboard to its content so it fills the 24dp icon. -->
+    <group
+        android:translateX="-24"
+        android:translateY="-26.5">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="4"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M39,66V84M69,66V84M32,72H76M32,80H76" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="3.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M60,52L68,58M56,54L62,61M41,54L32,58M45,56L37,62" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M32,46a8,8 0 1,0 16,0a8,8 0 1,0 -16,0zM39,39a9,9 0 1,0 18,0a9,9 0 1,0 -18,0zM50,40a8,8 0 1,0 16,0a8,8 0 1,0 -16,0zM55,48a7,7 0 1,0 14,0a7,7 0 1,0 -14,0zM44,50a8,8 0 1,0 16,0a8,8 0 1,0 -16,0zM37,52a6,6 0 1,0 12,0a6,6 0 1,0 -12,0zM65.89,29.55A4.5,2.4 -50 1,1 60.11,36.45A4.5,2.4 -50 1,1 65.89,29.55z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M77.61,37.53A8,6 -18 1,1 62.39,42.47A8,6 -18 1,1 77.61,37.53zM70.5,35.5h2a1,1 0 0,1 1,1v2a1,1 0 0,1 -1,1h-2a1,1 0 0,1 -1,-1v-2a1,1 0 0,1 1,-1z" />
+    </group>
 </vector>

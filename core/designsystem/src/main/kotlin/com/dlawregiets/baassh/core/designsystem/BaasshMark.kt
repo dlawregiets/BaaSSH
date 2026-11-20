@@ -16,14 +16,16 @@ fun BaasshMark(
 ) = MarkImage(R.drawable.baassh_sheep, size, modifier)
 
 /**
- * The fence from the logo, standing alone. Use it where the sheep's wool cluster
- * is too detailed to read (the lock screen at small sizes).
+ * Black-and-white sheep outline mark: wool cloud, head, ear, and legs. Wool
+ * fill is white so internal overlaps render clean against the stroke; draw it
+ * on a white tile. Use it on a light tile where the full-color sheep is too
+ * muddy to read — notably the lock screen.
  */
 @Composable
-fun BaasshFenceMark(
+fun BaasshSheepOutlineMark(
     size: Dp,
     modifier: Modifier = Modifier,
-) = MarkImage(R.drawable.baassh_fence, size, modifier)
+) = MarkImage(R.drawable.baassh_sheep_outline, size, modifier)
 
 @Composable
 private fun MarkImage(
