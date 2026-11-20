@@ -30,3 +30,6 @@ daemon-*.out.log
 .kandor.toml
 .projectmem/
 Makefile
+
+# Kotlin compiler session state
+.kotlin/
