@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Key
@@ -129,6 +132,8 @@ fun BaasshApp(container: AppContainer) {
                     sessionPreferences = container.sessionPreferences,
                     hostRepository = container.hostRepository,
                     onOpenHosts = { tabIndex = RootTab.Hosts.ordinal },
+                    onOpenKeys = { tabIndex = RootTab.Keys.ordinal },
+                    onOpenSettings = { tabIndex = RootTab.Settings.ordinal },
                     onSessionActiveChanged = { count ->
                         if (count > 0) SessionService.start(context, count) else SessionService.stop(context)
                     },
@@ -150,8 +155,9 @@ private fun RootBottomBar(selected: RootTab, onSelect: (RootTab) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(66.dp)
             .background(BaasshColors.Surface)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .height(66.dp)
             .padding(horizontal = 16.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.Top,

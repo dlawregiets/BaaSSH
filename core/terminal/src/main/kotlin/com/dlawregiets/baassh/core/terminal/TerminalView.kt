@@ -78,6 +78,7 @@ class TerminalView @JvmOverloads constructor(
         postInvalidateOnAnimation()
     }
     private val pendingInput = ByteArrayOutputStream()
+    private var restoreImeOnAttach = false
 
     init {
         setBackgroundColor(BG)
@@ -185,7 +186,12 @@ class TerminalView @JvmOverloads constructor(
             onModifierConsumed?.invoke()
         }
         val normalized = normalizeCommittedText(payload)
+        scrollToBottom()
         emitInput(prefix + normalized.toByteArray(StandardCharsets.UTF_8))
+    }
+
+    fun scrollToBottom() {
+        if (engine?.scrollToBottom() == true) postInvalidateOnAnimation()
     }
 
 
@@ -379,7 +385,10 @@ class TerminalView @JvmOverloads constructor(
                 }
                 if (mouseDown) sendMouse(MOUSE_RELEASE, MOUSE_LEFT, event)
                 mouseDown = false
-                if (event.actionMasked == MotionEvent.ACTION_UP && tapCandidate) showSoftInput()
+                if (event.actionMasked == MotionEvent.ACTION_UP && tapCandidate) {
+                    val link = linkAt(event.x, event.y)
+                    if (link != null) openLink(link) else showSoftInput()
+                }
                 tapCandidate = false
             }
         }
@@ -503,6 +512,7 @@ class TerminalView @JvmOverloads constructor(
         val latched = ctrlLatched || altLatched
         val bytes = encodeKey(event, ACTION_PRESS)
         if (bytes != null) {
+            scrollToBottom()
             emitInput(bytes)
             if (latched) {
                 ctrlLatched = false
@@ -554,6 +564,30 @@ class TerminalView @JvmOverloads constructor(
         imm?.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
     }
 
+    /** Returns the HTTP(S) URL under a touch point in the current viewport. */
+    internal fun linkAt(x: Float, y: Float): String? {
+        val currentEngine = engine ?: return null
+        val currentFrame = frame ?: return null
+        val row = (y / cellHeight.coerceAtLeast(1f)).toInt()
+        val col = (x / cellWidth.coerceAtLeast(1f)).toInt()
+        val hyperlink = currentEngine.hyperlinkAt(row, col)
+        if (hyperlink != null && isHttpUrl(hyperlink)) return hyperlink
+        return currentFrame.linkAt(row, col, currentEngine::rowIsContinuation, currentEngine::rowWrapped)
+    }
+
+    private fun isHttpUrl(url: String): Boolean {
+        val scheme = runCatching { android.net.Uri.parse(url).scheme?.lowercase() }.getOrNull()
+        return scheme == "http" || scheme == "https"
+    }
+
+    private fun openLink(url: String) {
+        val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return
+        if (!isHttpUrl(url)) return
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { context.startActivity(intent) }
+    }
+
     override fun onCheckIsTextEditor(): Boolean = true
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
@@ -570,6 +604,7 @@ class TerminalView @JvmOverloads constructor(
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                scrollToBottom()
                 repeat(beforeLength) { emitInput("\u007f") }
                 return true
             }
@@ -582,6 +617,7 @@ class TerminalView @JvmOverloads constructor(
                 }
                 val bytes = encodeKey(event, action)
                 if (bytes != null) {
+                    scrollToBottom()
                     emitInput(bytes)
                     return true
                 }
@@ -592,6 +628,7 @@ class TerminalView @JvmOverloads constructor(
 
     fun paste(text: String, allowUnsafe: Boolean = false): TerminalEngine.PasteResult {
         val current = engine ?: return TerminalEngine.PasteResult.FAILED
+        scrollToBottom()
         val result = current.paste(text, allowUnsafe)
         val responses = current.drainWrites()
         if (responses != null && responses.isNotEmpty()) {
@@ -674,8 +711,26 @@ class TerminalView @JvmOverloads constructor(
         imageCache.clear()
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Compose disposes the AndroidView when the user leaves the terminal tab,
+        // so the view comes back unfocused and the IME has no editor target.
+        // Reclaim focus once the view is attached to make typing work again.
+        post {
+            if (!isAttachedToWindow || !isShown) return@post
+            if (!hasFocus()) requestFocus()
+            if (restoreImeOnAttach) {
+                restoreImeOnAttach = false
+                showSoftInput()
+            }
+        }
+    }
+
     override fun onDetachedFromWindow() {
         // Keep the terminal engine alive while the tab is in the background.
+        // Remember whether the keyboard was open so returning to the tab restores it.
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        restoreImeOnAttach = imm?.isActive(this) == true
         super.onDetachedFromWindow()
     }
 

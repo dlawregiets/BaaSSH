@@ -100,6 +100,32 @@ class TerminalEngine(
         return NativeTerminal.scrollbar(handle)?.getOrNull(1) ?: 0
     }
 
+    fun scrollToBottom(): Boolean {
+        if (handle == 0L) return false
+        val bar = NativeTerminal.scrollbar(handle) ?: return false
+        val total = bar.getOrElse(0) { 0L }
+        val offset = bar.getOrElse(1) { 0L }
+        val len = bar.getOrElse(2) { 0L }
+        val delta = (total - len - offset).coerceAtMost(Int.MAX_VALUE.toLong())
+        if (delta <= 0L) return false
+        return NativeTerminal.scrollViewport(handle, delta.toInt()) == 0
+    }
+
+    fun hyperlinkAt(row: Int, col: Int): String? {
+        if (handle == 0L) return null
+        return NativeTerminal.hyperlinkAt(handle, row, col)
+    }
+
+    fun rowWrapped(row: Int): Boolean {
+        if (handle == 0L) return false
+        return NativeTerminal.rowFlags(handle, row) and 1 != 0
+    }
+
+    fun rowIsContinuation(row: Int): Boolean {
+        if (handle == 0L) return false
+        return NativeTerminal.rowFlags(handle, row) and 2 != 0
+    }
+
     fun encodeFocus(focused: Boolean): ByteArray? {
         if (handle == 0L) return null
         return NativeTerminal.encodeFocus(handle, focused)

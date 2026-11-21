@@ -3,6 +3,7 @@ package com.dlawregiets.baassh
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
@@ -50,6 +51,18 @@ class AppNavigationTest {
             composeRule.activity.onBackPressedDispatcher.onBackPressed()
         }
         assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun terminalHamburgerOpensRootNavigation() {
+        dismissOnboarding()
+        composeRule.onNodeWithText("Terminal").performClick()
+        composeRule.onNodeWithContentDescription("Open navigation menu").performClick()
+        composeRule.onNodeWithText("Hosts list").assertIsDisplayed()
+        assertFalse(composeRule.onAllNodesWithText("Keys").fetchSemanticsNodes().isEmpty())
+        assertFalse(composeRule.onAllNodesWithText("Settings").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithText("Hosts list").performClick()
+        composeRule.onNodeWithText("Add host").assertIsDisplayed()
     }
 
     private fun dismissOnboarding() {

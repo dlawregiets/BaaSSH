@@ -22,8 +22,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,7 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.dlawregiets.baassh.core.data.HostRepository
 import com.dlawregiets.baassh.core.model.HostProfile
 import androidx.compose.ui.viewinterop.AndroidView
@@ -69,6 +79,8 @@ fun TerminalScreen(
     sessionPreferences: SessionPreferences,
     hostRepository: HostRepository,
     onOpenHosts: () -> Unit,
+    onOpenKeys: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSessionActiveChanged: (Int) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -140,6 +152,9 @@ fun TerminalScreen(
                     else -> showHostPicker = true
                 }
             },
+            onOpenHosts = onOpenHosts,
+            onOpenKeys = onOpenKeys,
+            onOpenSettings = onOpenSettings,
         )
         ConnectionStrip(
             state = active?.state ?: "idle",
@@ -212,6 +227,8 @@ fun TerminalScreen(
             shortcuts = shortcuts,
             ctrl = ctrl,
             alt = alt,
+            keyHeight = appearance.shortcutKeyHeightDp.dp,
+            fontSize = appearance.shortcutFontSizeSp.sp,
             onCtrl = {
                 ctrl = !ctrl
                 active?.view?.ctrlLatched = ctrl
@@ -231,6 +248,7 @@ fun TerminalScreen(
             },
             onKey = { bytes ->
                 val view = active?.view
+                view?.scrollToBottom()
                 if (view?.inputSink != null) view.inputSink?.invoke(bytes) else view?.feed(bytes)
             },
         )
@@ -368,65 +386,112 @@ private fun TabBar(
     tabs: List<TerminalTabUi>,
     activeId: String?,
     onNewTab: () -> Unit,
+    onOpenHosts: () -> Unit,
+    onOpenKeys: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp)
             .background(BaasshColors.Surface)
-            .border(1.dp, BaasshColors.Line)
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp),
+            .border(1.dp, BaasshColors.Line),
         verticalAlignment = Alignment.Bottom,
     ) {
-        tabs.forEach { tab ->
-            val selected = tab.id == activeId
-            Row(
-                modifier = Modifier
-                    .height(34.dp)
-                    .padding(end = 3.dp)
-                    .background(
-                        if (selected) BaasshColors.Void else BaasshColors.Surface,
-                        RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
-                    )
-                    .border(
-                        1.dp,
-                        if (selected) BaasshColors.Line else BaasshColors.Surface,
-                        RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
-                    )
-                    .clickable { controller.activate(tab.id) }
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Box {
+            IconButton(
+                onClick = { menuOpen = true },
+                modifier = Modifier.size(42.dp),
             ) {
-                Box(
-                    Modifier
-                        .size(5.dp)
-                        .background(
-                            if (tab.state == "connected") BaasshColors.Lime else BaasshColors.Amber,
-                            RoundedCornerShape(50),
-                        ),
+                Icon(Icons.Outlined.Menu, "Open navigation menu", tint = BaasshColors.TextSoft)
+            }
+            DropdownMenu(
+                expanded = menuOpen,
+                onDismissRequest = { menuOpen = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Hosts list") },
+                    leadingIcon = { Icon(Icons.Outlined.Dns, null, tint = BaasshColors.Cyan) },
+                    onClick = {
+                        menuOpen = false
+                        onOpenHosts()
+                    },
                 )
-                Spacer(Modifier.size(5.dp))
-                Text(tab.title, color = if (selected) BaasshColors.Text else BaasshColors.Muted, style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.size(7.dp))
-                Text(
-                    "×",
-                    color = BaasshColors.Dim,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.clickable { controller.close(tab.id) },
+                DropdownMenuItem(
+                    text = { Text("Keys") },
+                    leadingIcon = { Icon(Icons.Outlined.Key, null, tint = BaasshColors.Cyan) },
+                    onClick = {
+                        menuOpen = false
+                        onOpenKeys()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    leadingIcon = { Icon(Icons.Outlined.Settings, null, tint = BaasshColors.Cyan) },
+                    onClick = {
+                        menuOpen = false
+                        onOpenSettings()
+                    },
                 )
             }
         }
-        Icon(
-            Icons.Outlined.Add,
-            contentDescription = "New terminal tab",
-            tint = BaasshColors.Dim,
+        Row(
             modifier = Modifier
-                .size(34.dp)
-                .clickable(onClick = onNewTab)
-                .padding(9.dp),
-        )
-        Spacer(Modifier.weight(1f))
+                .weight(1f)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            tabs.forEach { tab ->
+                val selected = tab.id == activeId
+                Row(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .padding(end = 3.dp)
+                        .background(
+                            if (selected) BaasshColors.Void else BaasshColors.Surface,
+                            RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
+                        )
+                        .border(
+                            1.dp,
+                            if (selected) BaasshColors.Line else BaasshColors.Surface,
+                            RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
+                        )
+                        .clickable { controller.activate(tab.id) }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .background(
+                                if (tab.state == "connected") BaasshColors.Lime else BaasshColors.Amber,
+                                RoundedCornerShape(50),
+                            ),
+                    )
+                    Spacer(Modifier.size(5.dp))
+                    Text(tab.title, color = if (selected) BaasshColors.Text else BaasshColors.Muted, style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.size(7.dp))
+                    Text(
+                        "×",
+                        color = BaasshColors.Dim,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.clickable { controller.close(tab.id) },
+                    )
+                }
+            }
+            Icon(
+                Icons.Outlined.Add,
+                contentDescription = "New terminal tab",
+                tint = BaasshColors.Dim,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clickable(onClick = onNewTab)
+                    .padding(9.dp),
+            )
+            Spacer(Modifier.weight(1f))
+        }
     }
 }
 
@@ -474,6 +539,8 @@ private fun ShortcutBar(
     shortcuts: List<Shortcut>,
     ctrl: Boolean,
     alt: Boolean,
+    keyHeight: Dp,
+    fontSize: TextUnit,
     onCtrl: () -> Unit,
     onAlt: () -> Unit,
     onPaste: () -> Unit,
@@ -495,6 +562,8 @@ private fun ShortcutBar(
                     shortcut = shortcut,
                     ctrl = ctrl,
                     alt = alt,
+                    keyHeight = keyHeight,
+                    fontSize = fontSize,
                     onCtrl = onCtrl,
                     onAlt = onAlt,
                     onPaste = onPaste,

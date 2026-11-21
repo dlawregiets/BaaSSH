@@ -257,6 +257,40 @@ fun SettingsScreen(
                 }
                 Text("Edit", color = BaasshColors.Cyan, style = MaterialTheme.typography.labelLarge)
             }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Button size", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.weight(1f))
+                Text("${current.shortcutKeyHeightDp.toInt()} dp", color = BaasshColors.Cyan, style = MaterialTheme.typography.labelLarge)
+            }
+            Slider(
+                value = current.shortcutKeyHeightDp,
+                onValueChange = { appearance.setShortcutKeyHeight(it) },
+                valueRange = 24f..56f,
+                steps = 15,
+                colors = SliderDefaults.colors(
+                    thumbColor = BaasshColors.Cyan,
+                    activeTrackColor = BaasshColors.Cyan,
+                    inactiveTrackColor = BaasshColors.LineStrong,
+                ),
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Font size", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.weight(1f))
+                Text("${current.shortcutFontSizeSp.toInt()} sp", color = BaasshColors.Cyan, style = MaterialTheme.typography.labelLarge)
+            }
+            Slider(
+                value = current.shortcutFontSizeSp,
+                onValueChange = { appearance.setShortcutFontSize(it) },
+                valueRange = 8f..20f,
+                steps = 11,
+                colors = SliderDefaults.colors(
+                    thumbColor = BaasshColors.Cyan,
+                    activeTrackColor = BaasshColors.Cyan,
+                    inactiveTrackColor = BaasshColors.LineStrong,
+                ),
+            )
         }
         Spacer(Modifier.height(16.dp))
         BaasshSectionLabel("About")

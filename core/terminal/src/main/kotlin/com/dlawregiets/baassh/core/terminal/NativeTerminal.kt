@@ -16,6 +16,8 @@ internal object NativeTerminal {
     external fun modeEnabled(handle: Long, mode: Int, ansi: Boolean): Boolean
     external fun encodeFocus(handle: Long, focused: Boolean): ByteArray?
     external fun scrollViewport(handle: Long, delta: Int): Int
+    external fun hyperlinkAt(handle: Long, row: Int, col: Int): String?
+    external fun rowFlags(handle: Long, row: Int): Int
     external fun selectWord(handle: Long, row: Int, col: Int): Boolean
     external fun extendSelection(handle: Long, row: Int, col: Int): Boolean
     external fun clearSelection(handle: Long)

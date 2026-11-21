@@ -48,6 +48,8 @@ data class TerminalAppearance(
     val font: TerminalFont = TerminalFont.MONOSPACE,
     val themeName: String = DefaultTerminalTheme.name,
     val theme: TerminalTheme = DefaultTerminalTheme,
+    val shortcutKeyHeightDp: Float = 30f,
+    val shortcutFontSizeSp: Float = 11f,
 )
 
 interface AppearanceRepository {
@@ -57,6 +59,8 @@ interface AppearanceRepository {
     fun setFontSize(sp: Float)
     fun setFontFamily(font: TerminalFont)
     fun setTheme(name: String)
+    fun setShortcutKeyHeight(dp: Float)
+    fun setShortcutFontSize(sp: Float)
 }
 
 /** Parses the Ghostty/iTerm2 theme file format used by the bundled theme set. */

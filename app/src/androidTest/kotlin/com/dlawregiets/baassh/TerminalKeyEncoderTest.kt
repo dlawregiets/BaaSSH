@@ -63,8 +63,37 @@ class TerminalKeyEncoderTest {
             assertTrue(bottom > 0)
             assertEquals(true, engine.scrollViewport(-5))
             assertTrue(engine.scrollbarOffset() < bottom)
+            assertEquals(true, engine.scrollToBottom())
+            assertEquals(bottom, engine.scrollbarOffset())
+            assertEquals(false, engine.scrollToBottom())
             assertEquals(true, engine.scrollViewport(100))
             assertEquals(bottom, engine.scrollbarOffset())
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test
+    fun osc8HyperlinkIsReportedAtCell() {
+        val engine = TerminalEngine(20, 5, 8, 16)
+        try {
+            engine.feed("\u001b]8;;https://example.com\u001b\\link\u001b]8;;\u001b\\")
+            assertEquals("https://example.com", engine.hyperlinkAt(0, 0))
+            assertEquals("https://example.com", engine.hyperlinkAt(0, 3))
+            assertEquals(null, engine.hyperlinkAt(0, 5))
+        } finally {
+            engine.close()
+        }
+    }
+
+    @Test
+    fun softWrappedRowsReportWrapFlags() {
+        val engine = TerminalEngine(10, 5, 8, 16)
+        try {
+            engine.feed("https://example.com")
+            assertEquals(true, engine.rowWrapped(0))
+            assertEquals(true, engine.rowIsContinuation(1))
+            assertEquals(false, engine.rowIsContinuation(0))
         } finally {
             engine.close()
         }

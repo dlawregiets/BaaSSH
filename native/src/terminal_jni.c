@@ -859,6 +859,58 @@ static bool grid_ref_at(TerminalHandle *h, int row, int col, GhosttyGridRef *out
   return ghostty_terminal_grid_ref(h->terminal, point, out) == GHOSTTY_SUCCESS;
 }
 
+static bool viewport_grid_ref_at(TerminalHandle *h, int row, int col, GhosttyGridRef *out) {
+  if (!h || !h->terminal) return false;
+  if (row < 0 || row >= (int)h->rows_count) return false;
+  if (col < 0 || col >= (int)h->cols) return false;
+  GhosttyPoint point;
+  point.tag = GHOSTTY_POINT_TAG_VIEWPORT;
+  point.value.coordinate.x = (uint16_t)col;
+  point.value.coordinate.y = (uint32_t)row;
+  return ghostty_terminal_grid_ref(h->terminal, point, out) == GHOSTTY_SUCCESS;
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_dlawregiets_baassh_core_terminal_NativeTerminal_hyperlinkAt(
+    JNIEnv *env, jobject thiz, jlong handle, jint row, jint col) {
+  (void)thiz;
+  TerminalHandle *h = (TerminalHandle *)(intptr_t)handle;
+  GhosttyGridRef ref;
+  if (!viewport_grid_ref_at(h, row, col, &ref)) return NULL;
+  size_t len = 0;
+  if (ghostty_grid_ref_hyperlink_uri(&ref, NULL, 0, &len) != GHOSTTY_OUT_OF_SPACE ||
+      len == 0 || len > 16384) {
+    return NULL;
+  }
+  uint8_t *buf = calloc(len + 1, 1);
+  if (!buf) return NULL;
+  size_t written = 0;
+  GhosttyResult result = ghostty_grid_ref_hyperlink_uri(&ref, buf, len, &written);
+  jstring out = NULL;
+  if (result == GHOSTTY_SUCCESS && written > 0) {
+    out = (*env)->NewStringUTF(env, (const char *)buf);
+  }
+  free(buf);
+  return out;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dlawregiets_baassh_core_terminal_NativeTerminal_rowFlags(
+    JNIEnv *env, jobject thiz, jlong handle, jint row) {
+  (void)env;
+  (void)thiz;
+  TerminalHandle *h = (TerminalHandle *)(intptr_t)handle;
+  GhosttyGridRef ref;
+  if (!viewport_grid_ref_at(h, row, 0, &ref)) return 0;
+  GhosttyRow grid_row;
+  if (ghostty_grid_ref_row(&ref, &grid_row) != GHOSTTY_SUCCESS) return 0;
+  bool wrapped = false;
+  bool continuation = false;
+  ghostty_row_get(grid_row, GHOSTTY_ROW_DATA_WRAP, &wrapped);
+  ghostty_row_get(grid_row, GHOSTTY_ROW_DATA_WRAP_CONTINUATION, &continuation);
+  return (wrapped ? 1 : 0) | (continuation ? 2 : 0);
+}
+
 static bool cell_is_word(TerminalHandle *h, int row, int col) {
   if (col < 0 || col >= (int)h->cols) return false;
   GhosttyGridRef ref;

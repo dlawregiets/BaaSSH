@@ -21,11 +21,15 @@ class AppearanceRepositoryTest {
             repository.setFontSize(17f)
             repository.setFontFamily(TerminalFont.JETBRAINS_MONO)
             repository.setTheme("Aardvark Blue")
+            repository.setShortcutKeyHeight(42f)
+            repository.setShortcutFontSize(15f)
 
             val appearance = repository.appearance.value
             assertEquals(17f, appearance.fontSizeSp)
             assertEquals(TerminalFont.JETBRAINS_MONO, appearance.font)
             assertEquals("Aardvark Blue", appearance.themeName)
+            assertEquals(42f, appearance.shortcutKeyHeightDp)
+            assertEquals(15f, appearance.shortcutFontSizeSp)
             assertTrue(repository.listThemes().size > 500)
             assertNotNull(repository.loadTheme("Aardvark Blue"))
             assertNotNull(repository.loadTheme(DefaultTerminalTheme.name))
@@ -33,6 +37,8 @@ class AppearanceRepositoryTest {
             repository.setFontSize(13f)
             repository.setFontFamily(TerminalFont.MONOSPACE)
             repository.setTheme(DefaultTerminalTheme.name)
+            repository.setShortcutKeyHeight(30f)
+            repository.setShortcutFontSize(11f)
         }
     }
 }

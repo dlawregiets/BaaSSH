@@ -49,6 +49,18 @@ class PrefsAppearanceRepository(private val context: Context) : AppearanceReposi
         _appearance.value = _appearance.value.copy(themeName = theme.name, theme = theme)
     }
 
+    override fun setShortcutKeyHeight(dp: Float) {
+        val clamped = dp.coerceIn(24f, 56f)
+        prefs.edit().putFloat(KEY_SHORTCUT_HEIGHT, clamped).apply()
+        _appearance.value = _appearance.value.copy(shortcutKeyHeightDp = clamped)
+    }
+
+    override fun setShortcutFontSize(sp: Float) {
+        val clamped = sp.coerceIn(8f, 20f)
+        prefs.edit().putFloat(KEY_SHORTCUT_FONT_SIZE, clamped).apply()
+        _appearance.value = _appearance.value.copy(shortcutFontSizeSp = clamped)
+    }
+
     private fun load(): TerminalAppearance {
         val size = prefs.getFloat(KEY_FONT_SIZE, 13f).coerceIn(9f, 28f)
         val font = runCatching {
@@ -61,6 +73,8 @@ class PrefsAppearanceRepository(private val context: Context) : AppearanceReposi
             font = font,
             themeName = theme.name,
             theme = theme,
+            shortcutKeyHeightDp = prefs.getFloat(KEY_SHORTCUT_HEIGHT, 30f).coerceIn(24f, 56f),
+            shortcutFontSizeSp = prefs.getFloat(KEY_SHORTCUT_FONT_SIZE, 11f).coerceIn(8f, 20f),
         )
     }
 
@@ -68,5 +82,7 @@ class PrefsAppearanceRepository(private val context: Context) : AppearanceReposi
         const val KEY_FONT_SIZE = "fontSize"
         const val KEY_FONT = "font"
         const val KEY_THEME = "theme"
+        const val KEY_SHORTCUT_HEIGHT = "shortcutKeyHeight"
+        const val KEY_SHORTCUT_FONT_SIZE = "shortcutFontSize"
     }
 }

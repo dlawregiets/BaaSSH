@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -138,11 +140,13 @@ fun BaasshKeycap(
     text: String,
     active: Boolean = false,
     modifier: Modifier = Modifier,
+    height: Dp = 30.dp,
+    fontSize: TextUnit? = null,
 ) {
     Box(
         modifier = modifier
             .semantics { if (active) stateDescription = "Active" }
-            .size(width = 48.dp, height = 30.dp)
+            .size(width = height * 1.6f, height = height)
             .clip(RoundedCornerShape(7.dp))
             .background(if (active) BaasshColors.Cyan else BaasshColors.SurfaceRaised)
             .border(
@@ -155,7 +159,11 @@ fun BaasshKeycap(
         Text(
             text = text,
             color = if (active) BaasshColors.Void else BaasshColors.TextSoft,
-            style = MaterialTheme.typography.labelSmall,
+            style = if (fontSize != null) {
+                MaterialTheme.typography.labelSmall.copy(fontSize = fontSize)
+            } else {
+                MaterialTheme.typography.labelSmall
+            },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
