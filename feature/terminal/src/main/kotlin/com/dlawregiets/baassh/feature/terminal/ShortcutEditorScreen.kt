@@ -64,6 +64,7 @@ fun ShortcutEditorScreen(
     val shortcuts by repository.observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Shortcut?>(null) }
     var draggedId by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -98,6 +99,7 @@ fun ShortcutEditorScreen(
                     onUp = { scope.launch { repository.move(shortcut.id, -1) } },
                     onDown = { scope.launch { repository.move(shortcut.id, 1) } },
                     onDelete = { scope.launch { repository.delete(shortcut.id) } },
+                    onEdit = { editing = shortcut },
                 )
             }
         }
@@ -164,9 +166,11 @@ fun ShortcutEditorScreen(
     }
 
     if (adding) {
-        AddShortcutDialog(
+        ShortcutDialog(
+            initial = null,
+            allowRepeat = true,
             onDismiss = { adding = false },
-            onAdd = { label, payload ->
+            onSave = { label, payload, repeatable ->
                 adding = false
                 scope.launch {
                     repository.upsert(
@@ -176,6 +180,27 @@ fun ShortcutEditorScreen(
                             payload = payload,
                             order = shortcuts.size,
                             enabled = true,
+                            repeatable = repeatable,
+                        ),
+                    )
+                }
+            },
+        )
+    }
+
+    editing?.let { shortcut ->
+        ShortcutDialog(
+            initial = shortcut,
+            allowRepeat = shortcut.action == ShortcutAction.TEXT,
+            onDismiss = { editing = null },
+            onSave = { label, payload, repeatable ->
+                editing = null
+                scope.launch {
+                    repository.upsert(
+                        shortcut.copy(
+                            label = label,
+                            payload = payload,
+                            repeatable = repeatable && shortcut.action == ShortcutAction.TEXT,
                         ),
                     )
                 }
@@ -193,6 +218,7 @@ private fun ShortcutRow(
     onUp: () -> Unit,
     onDown: () -> Unit,
     onDelete: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -204,6 +230,7 @@ private fun ShortcutRow(
                 if (dragging) BaasshColors.Cyan else BaasshColors.Line,
                 RoundedCornerShape(12.dp),
             )
+            .clickable(onClick = onEdit)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -221,7 +248,8 @@ private fun ShortcutRow(
                     shortcut.action == ShortcutAction.CTRL -> "Modifier key: one-shot CTRL"
                     shortcut.action == ShortcutAction.ALT -> "Modifier key: one-shot ALT"
                     shortcut.action == ShortcutAction.PASTE -> "Pastes the clipboard"
-                    else -> ShortcutKeys.describePayload(shortcut.payload)
+                    else -> ShortcutKeys.describePayload(shortcut.payload) +
+                        if (shortcut.repeatable) " · repeats while held" else ""
                 },
                 color = BaasshColors.Dim,
                 style = MaterialTheme.typography.labelSmall,
@@ -313,15 +341,22 @@ private fun DragHandle(
 }
 
 @Composable
-private fun AddShortcutDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
-    var label by remember { mutableStateOf("") }
-    var payload by remember { mutableStateOf("") }
-    var keys by remember { mutableStateOf("") }
+private fun ShortcutDialog(
+    initial: Shortcut?,
+    allowRepeat: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (String, String, Boolean) -> Unit,
+) {
+    var label by remember(initial) { mutableStateOf(initial?.label ?: "") }
+    var payload by remember(initial) { mutableStateOf(initial?.payload ?: "") }
+    var keys by remember(initial) { mutableStateOf("") }
+    var repeatable by remember(initial) { mutableStateOf(initial?.repeatable ?: false) }
     val parsed = remember(keys) { if (keys.isBlank()) null else ShortcutKeys.parse(keys) }
-    val canAdd = label.isNotBlank() && (if (keys.isBlank()) payload.isNotEmpty() else parsed != null)
+    val canSave = label.isNotBlank() &&
+        (if (keys.isBlank()) payload.isNotEmpty() || initial != null else parsed != null)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add custom key") },
+        title = { Text(if (initial == null) "Add custom key" else "Edit shortcut") },
         text = {
             Column {
                 OutlinedTextField(label, { label = it }, label = { Text("Label") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -352,13 +387,30 @@ private fun AddShortcutDialog(onDismiss: () -> Unit, onAdd: (String, String) -> 
                 } else {
                     Text("Can't parse those keys. Try ctrl-a, alt-x, esc, or plain characters.", color = BaasshColors.Red, style = MaterialTheme.typography.bodyMedium)
                 }
+                if (allowRepeat) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Repeat while held", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
+                            Text("Keep sending this key until you let go.", color = BaasshColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Switch(
+                            checked = repeatable,
+                            onCheckedChange = { repeatable = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = BaasshColors.Cyan,
+                                uncheckedThumbColor = BaasshColors.Muted,
+                            ),
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                if (canAdd) onAdd(label, if (keys.isBlank()) payload else ShortcutKeys.toPayload(parsed!!))
+                if (canSave) onSave(label, if (keys.isBlank()) payload else ShortcutKeys.toPayload(parsed!!), repeatable)
             }) {
-                Text("Add", color = BaasshColors.Cyan)
+                Text(if (initial == null) "Add" else "Save", color = BaasshColors.Cyan)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel", color = BaasshColors.Muted) } },

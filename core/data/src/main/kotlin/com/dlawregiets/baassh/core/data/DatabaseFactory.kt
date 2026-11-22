@@ -13,7 +13,7 @@ object DatabaseFactory {
         val passphrase = secretStore.databasePassphrase()
         return Room.databaseBuilder(context, AppDatabase::class.java, "baassh.db")
             .openHelperFactory(SupportOpenHelperFactory(passphrase))
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
             .build()
     }
 }
@@ -124,8 +124,7 @@ private val MIGRATION_8_9 = object : Migration(8, 9) {
  * Reorders the untouched factory shortcut list. A list that the user changed in
  * any way (extra, removed, renamed, reordered keys) is left alone.
  */
-private val MIGRATION_9_10 = object : Migration(9, 10) {
-    override fun migrate(db: SupportSQLiteDatabase) {
+private val MIGRATION_9_10 = object : Migration(9, 10) {    override fun migrate(db: SupportSQLiteDatabase) {
         val previousDefaults = mapOf(
             "paste" to 0, "ctrl" to 1, "alt" to 2, "esc" to 3, "tab" to 4,
             "up" to 5, "down" to 6, "right" to 7, "left" to 8, "pgup" to 9,
@@ -150,6 +149,12 @@ private val MIGRATION_9_10 = object : Migration(9, 10) {
         insertDefault(db, "pgdn", "PGDN", "\u001b[6~", 10)
         insertDefault(db, "home", "HOME", "\u001b[H", 11)
         insertDefault(db, "end", "END", "\u001b[F", 12)
+    }
+}
+
+private val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE shortcuts ADD COLUMN repeatable INTEGER NOT NULL DEFAULT 0")
     }
 }
 

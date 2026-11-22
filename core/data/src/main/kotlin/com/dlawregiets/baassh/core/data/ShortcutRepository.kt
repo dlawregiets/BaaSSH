@@ -15,6 +15,7 @@ data class Shortcut(
     val enabled: Boolean,
     val lineBreak: Boolean = false,
     val action: ShortcutAction = ShortcutAction.TEXT,
+    val repeatable: Boolean = false,
 )
 
 interface ShortcutRepository {
@@ -89,6 +90,7 @@ private fun ShortcutEntity.toModel() = Shortcut(
     enabled = enabled,
     lineBreak = lineBreak,
     action = runCatching { ShortcutAction.valueOf(action) }.getOrDefault(ShortcutAction.TEXT),
+    repeatable = repeatable,
 )
 
 private fun Shortcut.toEntity() = ShortcutEntity(
@@ -99,4 +101,5 @@ private fun Shortcut.toEntity() = ShortcutEntity(
     enabled = enabled,
     lineBreak = lineBreak,
     action = action.name,
+    repeatable = repeatable,
 )

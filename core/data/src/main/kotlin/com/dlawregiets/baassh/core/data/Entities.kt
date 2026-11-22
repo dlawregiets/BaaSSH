@@ -1,5 +1,6 @@
 package com.dlawregiets.baassh.core.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -55,4 +56,5 @@ data class ShortcutEntity(
     val enabled: Boolean,
     val lineBreak: Boolean = false,
     val action: String = "TEXT",
+    @ColumnInfo(defaultValue = "0") val repeatable: Boolean = false,
 )
