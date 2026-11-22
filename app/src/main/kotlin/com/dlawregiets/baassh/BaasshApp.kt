@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
@@ -55,6 +56,7 @@ private enum class RootTab(val label: String, val icon: ImageVector) {
     Settings("Settings", Icons.Outlined.Settings),
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BaasshApp(container: AppContainer) {
     val locked by container.appLock.locked.collectAsState()
@@ -91,13 +93,15 @@ fun BaasshApp(container: AppContainer) {
         // here (imePadding) - manifest adjustResize is gone and edge-to-edge is on.
         modifier = Modifier.imePadding(),
         bottomBar = {
-            RootBottomBar(
-                selected = tab,
-                onSelect = {
-                    showShortcuts = false
-                    tabIndex = it.ordinal
-                },
-            )
+            if (!WindowInsets.isImeVisible) {
+                RootBottomBar(
+                    selected = tab,
+                    onSelect = {
+                        showShortcuts = false
+                        tabIndex = it.ordinal
+                    },
+                )
+            }
         },
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding)) {

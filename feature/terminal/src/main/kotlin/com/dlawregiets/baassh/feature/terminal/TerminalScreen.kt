@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,8 +30,6 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -100,6 +102,7 @@ fun TerminalScreen(
     LaunchedEffect(agentForwarding) { controller.setAgentForwarding(agentForwarding) }
     var ctrl by remember { mutableStateOf(false) }
     var alt by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var pendingPaste by remember { mutableStateOf<String?>(null) }
     var selectedText by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
@@ -125,6 +128,7 @@ fun TerminalScreen(
         active?.view?.ctrlLatched = false
         active?.view?.altLatched = false
         active?.view?.onSelectionChanged = { selectedText = it }
+        active?.view?.onUserInput = { menuOpen = false }
         active?.view?.onModifierConsumed = {
             ctrl = false
             alt = false
@@ -136,11 +140,16 @@ fun TerminalScreen(
         controller.ensureInitialTabs()
     }
 
-    Column(
+    fun hideKeyboard() {
+        active?.view?.dismissKeyboard()
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(BaasshColors.TerminalBackground),
     ) {
+        Column(Modifier.fillMaxSize()) {
         TabBar(
             controller = controller,
             tabs = tabs,
@@ -152,9 +161,7 @@ fun TerminalScreen(
                     else -> showHostPicker = true
                 }
             },
-            onOpenHosts = onOpenHosts,
-            onOpenKeys = onOpenKeys,
-            onOpenSettings = onOpenSettings,
+            onOpenMenu = { menuOpen = true },
         )
         ConnectionStrip(
             state = active?.state ?: "idle",
@@ -252,6 +259,39 @@ fun TerminalScreen(
                 if (view?.inputSink != null) view.inputSink?.invoke(bytes) else view?.feed(bytes)
             },
         )
+        }
+        if (menuOpen) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) { detectTapGestures { menuOpen = false } },
+            )
+            Column(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 48.dp, end = 6.dp)
+                    .width(190.dp)
+                    .background(BaasshColors.Surface, RoundedCornerShape(10.dp))
+                    .border(1.dp, BaasshColors.Line, RoundedCornerShape(10.dp))
+                    .padding(vertical = 4.dp),
+            ) {
+                NavigationMenuItem("Hosts list", Icons.Outlined.Dns) {
+                    menuOpen = false
+                    hideKeyboard()
+                    onOpenHosts()
+                }
+                NavigationMenuItem("Keys", Icons.Outlined.Key) {
+                    menuOpen = false
+                    hideKeyboard()
+                    onOpenKeys()
+                }
+                NavigationMenuItem("Settings", Icons.Outlined.Settings) {
+                    menuOpen = false
+                    hideKeyboard()
+                    onOpenSettings()
+                }
+            }
+        }
     }
 
     hostKeyPrompt?.let { prompt ->
@@ -386,11 +426,8 @@ private fun TabBar(
     tabs: List<TerminalTabUi>,
     activeId: String?,
     onNewTab: () -> Unit,
-    onOpenHosts: () -> Unit,
-    onOpenKeys: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenMenu: () -> Unit,
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -399,43 +436,6 @@ private fun TabBar(
             .border(1.dp, BaasshColors.Line),
         verticalAlignment = Alignment.Bottom,
     ) {
-        Box {
-            IconButton(
-                onClick = { menuOpen = true },
-                modifier = Modifier.size(42.dp),
-            ) {
-                Icon(Icons.Outlined.Menu, "Open navigation menu", tint = BaasshColors.TextSoft)
-            }
-            DropdownMenu(
-                expanded = menuOpen,
-                onDismissRequest = { menuOpen = false },
-            ) {
-                DropdownMenuItem(
-                    text = { Text("Hosts list") },
-                    leadingIcon = { Icon(Icons.Outlined.Dns, null, tint = BaasshColors.Cyan) },
-                    onClick = {
-                        menuOpen = false
-                        onOpenHosts()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("Keys") },
-                    leadingIcon = { Icon(Icons.Outlined.Key, null, tint = BaasshColors.Cyan) },
-                    onClick = {
-                        menuOpen = false
-                        onOpenKeys()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("Settings") },
-                    leadingIcon = { Icon(Icons.Outlined.Settings, null, tint = BaasshColors.Cyan) },
-                    onClick = {
-                        menuOpen = false
-                        onOpenSettings()
-                    },
-                )
-            }
-        }
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -447,7 +447,8 @@ private fun TabBar(
                 val selected = tab.id == activeId
                 Row(
                     modifier = Modifier
-                        .height(34.dp)
+                        .height(40.dp)
+                        .widthIn(min = 72.dp)
                         .padding(end = 3.dp)
                         .background(
                             if (selected) BaasshColors.Void else BaasshColors.Surface,
@@ -459,24 +460,29 @@ private fun TabBar(
                             RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
                         )
                         .clickable { controller.activate(tab.id) }
-                        .padding(horizontal = 8.dp),
+                        .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         Modifier
-                            .size(5.dp)
+                            .size(6.dp)
                             .background(
                                 if (tab.state == "connected") BaasshColors.Lime else BaasshColors.Amber,
                                 RoundedCornerShape(50),
                             ),
                     )
-                    Spacer(Modifier.size(5.dp))
-                    Text(tab.title, color = if (selected) BaasshColors.Text else BaasshColors.Muted, style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.size(7.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(
+                        tab.title,
+                        color = if (selected) BaasshColors.Text else BaasshColors.Muted,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.size(8.dp))
                     Text(
                         "×",
                         color = BaasshColors.Dim,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         modifier = Modifier.clickable { controller.close(tab.id) },
                     )
                 }
@@ -486,12 +492,36 @@ private fun TabBar(
                 contentDescription = "New terminal tab",
                 tint = BaasshColors.Dim,
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(38.dp)
                     .clickable(onClick = onNewTab)
-                    .padding(9.dp),
+                    .padding(10.dp),
             )
-            Spacer(Modifier.weight(1f))
         }
+        IconButton(
+            onClick = onOpenMenu,
+            modifier = Modifier.size(42.dp),
+        ) {
+            Icon(Icons.Outlined.Menu, "Open navigation menu", tint = BaasshColors.TextSoft)
+        }
+    }
+}
+
+@Composable
+private fun NavigationMenuItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = BaasshColors.Cyan, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.size(12.dp))
+        Text(label, color = BaasshColors.TextSoft, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

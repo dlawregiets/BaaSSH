@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.dlawregiets.baassh.core.designsystem.BaasshButton
 import com.dlawregiets.baassh.core.designsystem.BaasshCard
@@ -55,6 +57,7 @@ import com.dlawregiets.baassh.core.security.BiometricResult
 import com.dlawregiets.baassh.core.terminal.AppearanceRepository
 import com.dlawregiets.baassh.core.terminal.SessionPreferences
 import com.dlawregiets.baassh.core.terminal.TerminalFont
+import com.dlawregiets.baassh.core.terminal.TerminalTheme
 import kotlinx.coroutines.launch
 
 @Composable
@@ -353,6 +356,30 @@ private fun ThemeSwatch(palette: IntArray) {
 }
 
 @Composable
+private fun ThemePreview(theme: TerminalTheme) {
+    val textStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(theme.background), RoundedCornerShape(6.dp))
+            .border(1.dp, BaasshColors.Line, RoundedCornerShape(6.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+    ) {
+        Row {
+            Text("user@baassh", color = Color(theme.foreground), style = textStyle)
+            Text(":~$ ", color = Color(theme.palette[2]), style = textStyle)
+            Text("ls", color = Color(theme.foreground), style = textStyle)
+        }
+        Spacer(Modifier.height(2.dp))
+        Row {
+            Text("README.md  ", color = Color(theme.palette[4]), style = textStyle)
+            Text("notes.txt  ", color = Color(theme.palette[3]), style = textStyle)
+            Text("src/", color = Color(theme.palette[1]), style = textStyle)
+        }
+    }
+}
+
+@Composable
 private fun ThemePickerScreen(appearance: AppearanceRepository, onClose: () -> Unit) {
     val current by appearance.appearance.collectAsState()
     val themes = remember { appearance.listThemes() }
@@ -360,6 +387,9 @@ private fun ThemePickerScreen(appearance: AppearanceRepository, onClose: () -> U
     val filtered = remember(query, themes) {
         if (query.isBlank()) themes else themes.filter { it.contains(query, ignoreCase = true) }
     }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = themes.indexOf(current.themeName).coerceAtLeast(0),
+    )
 
     Column(
         modifier = Modifier
@@ -388,28 +418,32 @@ private fun ThemePickerScreen(appearance: AppearanceRepository, onClose: () -> U
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(8.dp))
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            items(filtered) { name ->
+        LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
+            items(filtered, key = { it }) { name ->
                 val active = name == current.themeName
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
                             appearance.setTheme(name)
                             onClose()
                         }
-                        .padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(vertical = 8.dp),
                 ) {
-                    Text(
-                        name,
-                        color = if (active) BaasshColors.Cyan else BaasshColors.TextSoft,
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (active) {
-                        Text("Current", color = BaasshColors.Cyan, style = MaterialTheme.typography.labelSmall)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            name,
+                            color = if (active) BaasshColors.Cyan else BaasshColors.TextSoft,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (active) {
+                            Text("Current", color = BaasshColors.Cyan, style = MaterialTheme.typography.labelSmall)
+                        }
                     }
+                    Spacer(Modifier.height(5.dp))
+                    val theme = remember(name) { appearance.loadTheme(name) }
+                    if (theme != null) ThemePreview(theme)
                 }
             }
         }

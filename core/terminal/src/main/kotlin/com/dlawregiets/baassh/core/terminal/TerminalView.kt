@@ -79,6 +79,7 @@ class TerminalView @JvmOverloads constructor(
     }
     private val pendingInput = ByteArrayOutputStream()
     private var restoreImeOnAttach = false
+    private var imeDismissed = false
 
     init {
         setBackgroundColor(BG)
@@ -93,6 +94,8 @@ class TerminalView @JvmOverloads constructor(
     var ctrlLatched: Boolean = false
     var altLatched: Boolean = false
     var onSelectionChanged: ((String?) -> Unit)? = null
+    /** Called when the user sends key or IME text input to the terminal. */
+    var onUserInput: (() -> Unit)? = null
     var onModifierConsumed: (() -> Unit)? = null
 
     val hasNativeEngine: Boolean get() = engine?.isValid == true
@@ -187,6 +190,7 @@ class TerminalView @JvmOverloads constructor(
         }
         val normalized = normalizeCommittedText(payload)
         scrollToBottom()
+        onUserInput?.invoke()
         emitInput(prefix + normalized.toByteArray(StandardCharsets.UTF_8))
     }
 
@@ -513,6 +517,7 @@ class TerminalView @JvmOverloads constructor(
         val bytes = encodeKey(event, ACTION_PRESS)
         if (bytes != null) {
             scrollToBottom()
+            onUserInput?.invoke()
             emitInput(bytes)
             if (latched) {
                 ctrlLatched = false
@@ -560,8 +565,17 @@ class TerminalView @JvmOverloads constructor(
     }
 
     private fun showSoftInput() {
+        imeDismissed = false
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
         imm?.showSoftInput(this, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    /** Hides the IME and prevents it from being restored when this view reattaches. */
+    fun dismissKeyboard() {
+        imeDismissed = true
+        restoreImeOnAttach = false
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(windowToken, 0)
     }
 
     /** Returns the HTTP(S) URL under a touch point in the current viewport. */
@@ -605,6 +619,7 @@ class TerminalView @JvmOverloads constructor(
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
                 scrollToBottom()
+                onUserInput?.invoke()
                 repeat(beforeLength) { emitInput("\u007f") }
                 return true
             }
@@ -618,6 +633,7 @@ class TerminalView @JvmOverloads constructor(
                 val bytes = encodeKey(event, action)
                 if (bytes != null) {
                     scrollToBottom()
+                    onUserInput?.invoke()
                     emitInput(bytes)
                     return true
                 }
@@ -730,7 +746,8 @@ class TerminalView @JvmOverloads constructor(
         // Keep the terminal engine alive while the tab is in the background.
         // Remember whether the keyboard was open so returning to the tab restores it.
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
-        restoreImeOnAttach = imm?.isActive(this) == true
+        restoreImeOnAttach = !imeDismissed && imm?.isActive(this) == true
+        imeDismissed = false
         super.onDetachedFromWindow()
     }
 
