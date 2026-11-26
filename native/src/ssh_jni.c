@@ -5,6 +5,8 @@
 #include <fcntl.h>
 #include <libssh2.h>
 #include <netdb.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <poll.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -78,6 +80,33 @@ static long now_ms(void) {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);
   return (long)ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
+}
+
+/* A mobile link that dies without a FIN/RST (network switch, NAT timeout) leaves
+ * a socket that still accepts writes. Without keepalives the session looks
+ * connected forever and every keystroke is swallowed, so let the kernel surface
+ * the dead link: probes while idle, and TCP_USER_TIMEOUT for unacknowledged
+ * data so the next write fails instead of vanishing. */
+static void enable_link_watchdog(int fd, int seconds) {
+  if (seconds < 10) seconds = 10;
+  int on = 1;
+  if (setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on)) != 0) {
+    LOGE("SO_KEEPALIVE failed: %s", strerror(errno));
+  }
+#ifdef TCP_KEEPIDLE
+  int idle = seconds;
+  int interval = 10;
+  int count = 3;
+  setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+  setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &interval, sizeof(interval));
+  setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &count, sizeof(count));
+#endif
+#ifdef TCP_USER_TIMEOUT
+  unsigned int unacked_ms = (unsigned int)seconds * 1000u;
+  if (setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &unacked_ms, sizeof(unacked_ms)) != 0) {
+    LOGE("TCP_USER_TIMEOUT failed: %s", strerror(errno));
+  }
+#endif
 }
 
 /* Retry deferred agent channel frees without blocking. */
@@ -162,7 +191,7 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_create(JNIEnv *env, jobject
 
 JNIEXPORT jint JNICALL
 Java_com_dlawregiets_baassh_core_transport_NativeSsh_connect(
-    JNIEnv *env, jobject thiz, jlong handle, jstring host, jint port) {
+    JNIEnv *env, jobject thiz, jlong handle, jstring host, jint port, jint keep_alive_seconds) {
   (void)thiz;
   SshHandle *h = (SshHandle *)(intptr_t)handle;
   if (!h || !host) return -1;
@@ -191,6 +220,7 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_connect(
   }
   freeaddrinfo(res);
   if (h->fd < 0) return -1;
+  enable_link_watchdog(h->fd, (int)keep_alive_seconds);
 
   int flags = fcntl(h->fd, F_GETFL, 0);
   if (flags >= 0) fcntl(h->fd, F_SETFL, flags | O_NONBLOCK);
@@ -206,10 +236,17 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_connect(
     wait_session(h, 100);
   }
   if (rc != 0) {
+    /* Keep the handle alive: the caller still calls close(). Freeing it here
+     * would leave SshSession holding a dangling pointer (double free). */
     LOGE("handshake failed %d", rc);
-    close_handle(h);
+    libssh2_session_free(h->session);
+    h->session = NULL;
+    close(h->fd);
+    h->fd = -1;
     return -1;
   }
+  libssh2_keepalive_config(h->session, 1,
+                           (unsigned int)(keep_alive_seconds < 10 ? 10 : keep_alive_seconds));
 
   size_t key_len = 0;
   int key_type = 0;
@@ -383,6 +420,18 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_read(
   }
   (*env)->ReleaseByteArrayElements(env, out, buf, result > 0 ? 0 : JNI_ABORT);
   return result;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_dlawregiets_baassh_core_transport_NativeSsh_keepalive(
+    JNIEnv *env, jobject thiz, jlong handle) {
+  (void)env;
+  (void)thiz;
+  SshHandle *h = (SshHandle *)(intptr_t)handle;
+  if (!h || !h->session) return -1;
+  int seconds_to_next = 0;
+  int rc = libssh2_keepalive_send(h->session, &seconds_to_next);
+  return rc == LIBSSH2_ERROR_EAGAIN ? 0 : rc;
 }
 
 JNIEXPORT jboolean JNICALL

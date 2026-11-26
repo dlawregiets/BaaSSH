@@ -408,8 +408,17 @@ class TerminalController(
             }
         }
 
+        // The transport died without an EOF (dropped network, NAT timeout). Stop
+        // accepting input and surface an error so Reconnect appears and tapping
+        // the host in the list no longer reopens this dead tab.
+        fun connectionLost() {
+            android.util.Log.w("BaasshConnect", "session $id lost")
+            writeQueues.remove(id)?.close()
+            update("offline", error = "Connection lost.")
+        }
+
         val s = SshSession()
-        if (!withContext(Dispatchers.IO) { s.connect(host.host, host.port) }) {
+        if (!withContext(Dispatchers.IO) { s.connect(host.host, host.port, host.keepAliveSeconds) }) {
             s.close()
             update("offline", error = "Could not reach ${host.host}:${host.port}.")
             return
@@ -523,21 +532,41 @@ class TerminalController(
         writeQueues[id] = writes
         writerJobs[id] = scope.launch(Dispatchers.IO) {
             for (bytes in writes) {
-                sessionLock.withLock { s.writeBytes(bytes) }
+                val written = sessionLock.withLock { s.writeBytes(bytes) }
+                if (written != bytes.size) {
+                    connectionLost()
+                    break
+                }
             }
         }
         update("connected", key = presented)
         view.clear()
+        val keepAliveMs = host.keepAliveSeconds.coerceAtLeast(10) * 1000L
         readJobs[id] = scope.launch(Dispatchers.IO) {
+            var nextKeepAlive = System.currentTimeMillis() + keepAliveMs
             while (isActive) {
                 val data = sessionLock.withLock { s.read(0) }
                 if (data.isNotEmpty()) {
                     withContext(Dispatchers.Main) { view.feed(data) }
                 } else {
+                    if (s.readFailed) {
+                        connectionLost()
+                        break
+                    }
                     if (sessionLock.withLock { s.isEof() }) {
                         update("closed", error = "Remote session ended.")
                         writeQueues[id]?.close()
                         break
+                    }
+                    val now = System.currentTimeMillis()
+                    if (now >= nextKeepAlive) {
+                        nextKeepAlive = now + keepAliveMs
+                        // Keeps unacknowledged traffic flowing so a silently dead
+                        // link fails inside the socket timeout instead of idling.
+                        if (!sessionLock.withLock { s.keepalive() }) {
+                            connectionLost()
+                            break
+                        }
                     }
                     delay(12)
                 }

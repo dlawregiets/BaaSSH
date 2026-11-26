@@ -253,11 +253,7 @@ fun TerminalScreen(
                     }
                 }
             },
-            onKey = { bytes ->
-                val view = active?.view
-                view?.scrollToBottom()
-                if (view?.inputSink != null) view.inputSink?.invoke(bytes) else view?.feed(bytes)
-            },
+            onKey = { bytes -> active?.view?.sendShortcut(bytes) },
         )
         }
         if (menuOpen) {

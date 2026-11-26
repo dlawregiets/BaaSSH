@@ -12,7 +12,7 @@ internal object NativeSsh {
     }
 
     external fun create(): Long
-    external fun connect(handle: Long, host: String, port: Int): Int
+    external fun connect(handle: Long, host: String, port: Int, keepAliveSeconds: Int): Int
     external fun hostKey(handle: Long): String?
     external fun authPassword(handle: Long, user: String, password: ByteArray): Int
     external fun authPublicKey(handle: Long, user: String, privateKey: ByteArray, passphrase: String?): Int
@@ -27,6 +27,7 @@ internal object NativeSsh {
     external fun read(handle: Long, out: ByteArray, timeoutMs: Int): Int
     external fun write(handle: Long, data: ByteArray): Int
     external fun isEof(handle: Long): Boolean
+    external fun keepalive(handle: Long): Int
     external fun setAgentCallback(handle: Long, callback: AgentChannelCallback?): Int
     external fun agentRead(handle: Long, channel: Long, out: ByteArray, timeoutMs: Int): Int
     external fun agentEof(handle: Long, channel: Long): Boolean
@@ -53,9 +54,14 @@ class SshSession : AutoCloseable {
 
     val isValid: Boolean get() = handle != 0L
 
-    fun connect(host: String, port: Int = 22): Boolean {
+    /** Latched once the transport reports a read error: the session is dead. */
+    @Volatile
+    var readFailed: Boolean = false
+        private set
+
+    fun connect(host: String, port: Int = 22, keepAliveSeconds: Int = 30): Boolean {
         if (handle == 0L) return false
-        if (NativeSsh.connect(handle, host, port) < 0) return false
+        if (NativeSsh.connect(handle, host, port, keepAliveSeconds) < 0) return false
         hostKey = NativeSsh.hostKey(handle)
         return true
     }
@@ -91,8 +97,12 @@ class SshSession : AutoCloseable {
         if (handle == 0L) return ByteArray(0)
         val buffer = ByteArray(capacity)
         val n = NativeSsh.read(handle, buffer, timeoutMs)
+        if (n < 0) readFailed = true
         return if (n > 0) buffer.copyOf(n) else ByteArray(0)
     }
+
+    /** Sends one SSH keepalive; false means the transport is gone. */
+    fun keepalive(): Boolean = handle != 0L && NativeSsh.keepalive(handle) == 0
 
     fun agentRead(channel: Long, out: ByteArray, timeoutMs: Int): Int {
         if (handle == 0L) return -1

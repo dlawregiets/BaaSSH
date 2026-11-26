@@ -173,6 +173,24 @@ class TerminalView @JvmOverloads constructor(
 
     private fun emitInput(text: String) = emitInput(text.toByteArray(StandardCharsets.UTF_8))
 
+    /**
+     * Sends one shortcut-bar keystroke. Like any keystroke it consumes a latched
+     * CTRL/ALT, so the modifier cannot leak into the next typed character.
+     */
+    fun sendShortcut(bytes: ByteArray) {
+        scrollToBottom()
+        if (inputSink == null) {
+            feed(bytes)
+            return
+        }
+        emitInput(bytes)
+        if (ctrlLatched || altLatched) {
+            ctrlLatched = false
+            altLatched = false
+            onModifierConsumed?.invoke()
+        }
+    }
+
     private fun emitText(text: String) {
         if (text.isEmpty()) return
         var prefix = ByteArray(0)
