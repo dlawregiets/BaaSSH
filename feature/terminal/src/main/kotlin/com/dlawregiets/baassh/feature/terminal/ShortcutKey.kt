@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,14 +58,17 @@ internal fun ShortcutKey(
             fontSize = fontSize,
         )
         ShortcutAction.TEXT -> {
-            val bytes = shortcut.payload.toByteArray(Charsets.UTF_8)
-            val send = { onText(bytes) }
+            // The held-key gesture and the repeat loop outlive recomposition (a reconnect
+            // swaps the terminal view underneath them), so they must call the current
+            // callback instead of the one captured when they started.
+            val currentOnText by rememberUpdatedState(onText)
+            val send = { currentOnText(shortcut.payload.toByteArray(Charsets.UTF_8)) }
             var pressed by remember(shortcut.id) { mutableStateOf(false) }
             LaunchedEffect(pressed, shortcut.repeatable, shortcut.payload) {
                 if (!pressed || !shortcut.repeatable) return@LaunchedEffect
                 delay(REPEAT_DELAY_MS)
                 while (true) {
-                    onText(bytes)
+                    send()
                     delay(REPEAT_INTERVAL_MS)
                 }
             }

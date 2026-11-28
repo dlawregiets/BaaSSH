@@ -403,6 +403,14 @@ class TerminalController(
         }
 
         fun update(state: String, key: String? = null, error: String? = null) {
+            if (state != "connected") {
+                // No live session behind this view any more: stop routing keys and
+                // resizes into a closed queue. Leaving the sink set is what made the
+                // shortcut bar go dead after a disconnect - the bytes went to the
+                // dead queue instead of the local terminal.
+                view.inputSink = null
+                view.resizeSink = null
+            }
             _tabs.value = _tabs.value.map {
                 if (it.id == id) it.copy(state = state, hostKey = key ?: it.hostKey, error = error) else it
             }
