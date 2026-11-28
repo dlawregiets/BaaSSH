@@ -1,6 +1,6 @@
 # Native build notes
 
-This directory builds one `libbaassh-core.so` per ABI. The Android Gradle build does
+This directory builds `libbaassh-core.so` for `arm64-v8a`. The Android Gradle build does
 not compile native code; run `scripts/build-native.sh` first.
 
 ## Pinned versions
@@ -26,7 +26,6 @@ CMakeLists.txt
 ```bash
 export ANDROID_NDK_HOME=/path/to/ndk/28.2.13676358
 export JAVA_HOME=/path/to/jdk-21
-./scripts/build-native.sh x86_64
 ./scripts/build-native.sh arm64-v8a
 ```
 
@@ -34,24 +33,19 @@ The script expects dependency archives under `BAASSH_TOOLS_BUILD`
 (default `/home/ds/tools/build`):
 
 ```
-ghostty-vt-x86_64/lib/libghostty-vt.a
-ghostty-vt-x86_64/include
 ghostty-vt-arm64/lib/libghostty-vt.a
 ghostty-vt-arm64/include
-openssl-install-x86_64/lib/libcrypto.a
 openssl-install-arm64/lib/libcrypto.a
-libssh2-install-x86_64/lib/libssh2.a
 libssh2-install-arm64/lib/libssh2.a
 ```
 
 Build libghostty-vt with:
 
 ```bash
-zig build -Demit-lib-vt -Dtarget=x86_64-linux-android -Doptimize=ReleaseFast -p <prefix>
 zig build -Demit-lib-vt -Dtarget=aarch64-linux-android -Doptimize=ReleaseFast -p <prefix>
 ```
 
-Build OpenSSL with `android-x86_64`/`android-arm64`, `no-shared no-tests no-apps
+Build OpenSSL with `android-arm64`, `no-shared no-tests no-apps
 no-docs no-engine no-async`, and libssh2 with the NDK CMake toolchain,
 `CRYPTO_BACKEND=OpenSSL`, static libs, no zlib.
 

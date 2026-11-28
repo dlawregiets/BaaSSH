@@ -29,6 +29,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+        ndk {
+            // arm64-v8a only: libbaassh-core.so is built for it alone, and an APK
+            // without it on x86/x86_64 devices would install and then fail to load.
+            abiFilters += "arm64-v8a"
+        }
     }
 
     buildFeatures {

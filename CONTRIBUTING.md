@@ -13,7 +13,6 @@ contributions are licensed under the Apache License 2.0 (see `LICENSE`).
 ## Build and test
 
 ```bash
-./scripts/build-native.sh x86_64
 ./scripts/build-native.sh arm64-v8a
 ./gradlew test :app:assembleDebug
 ```
@@ -26,7 +25,7 @@ Instrumentation tests need the SSH fixtures described in `README.md`:
 ./scripts/test-ssh-server.sh stop
 ```
 
-When you change native code, rebuild both ABIs. The build script checks the
+When you change native code, rebuild the native library. The build script checks the
 16 KB LOAD alignment of the generated library and fails if it regresses.
 
 Add or update tests for behavior changes. Pure logic belongs in JVM tests;

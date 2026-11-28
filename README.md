@@ -48,7 +48,7 @@ License: Apache-2.0. See `LICENSE` and `NOTICE`.
 - Color themes, configurable font and size, scrollback, mouse and focus
   reporting, text selection and copy, and bracketed paste.
 - Customizable shortcut bar with one-shot CTRL and ALT. Custom keys can send keystroke combos such as ctrl-a d.
-- `minSdk 28`, `targetSdk 36`; `arm64-v8a` and `x86_64`.
+- `minSdk 28`, `targetSdk 36`; `arm64-v8a`.
 
 ## Requirements
 
@@ -64,7 +64,7 @@ Set `ANDROID_HOME` (or `ANDROID_SDK_ROOT`) before running Gradle.
 ## Native dependencies
 
 `scripts/build-native.sh` links the terminal and SSH libraries into
-`libbaassh-core.so` for `x86_64` and `arm64-v8a`, then copies the result into
+`libbaassh-core.so` for `arm64-v8a`, then copies the result into
 the app's JNI directory. Generated `.so` files are ignored by Git.
 
 The script expects the following layout under `.toolchains/build` (override
@@ -72,12 +72,9 @@ the root with `BAASSH_TOOLS_BUILD`):
 
 | Dependency | Directory |
 | --- | --- |
-| libghostty-vt (x86_64) | `ghostty-vt-x86_64/{lib,include}` |
-| libghostty-vt (arm64) | `ghostty-vt-arm64/{lib,include}` |
-| OpenSSL (x86_64) | `openssl-install-x86_64/{lib,include}` |
-| OpenSSL (arm64) | `openssl-install-arm64/{lib,include}` |
-| libssh2 (x86_64) | `libssh2-install-x86_64/{lib,include}` |
-| libssh2 (arm64) | `libssh2-install-arm64/{lib,include}` |
+| libghostty-vt | `ghostty-vt-arm64/{lib,include}` |
+| OpenSSL | `openssl-install-arm64/{lib,include}` |
+| libssh2 | `libssh2-install-arm64/{lib,include}` |
 
 The script also looks for `.toolchains/cmake`, `.toolchains/ninja`,
 `.toolchains/ndk`, and `.toolchains/jdk-21` when the matching environment
@@ -94,7 +91,6 @@ libghostty-vt to a commit, and skips outputs that already exist. Set
 export JAVA_HOME=/path/to/jdk-21
 export ANDROID_HOME=/path/to/android-sdk
 
-./scripts/build-native.sh x86_64
 ./scripts/build-native.sh arm64-v8a
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk

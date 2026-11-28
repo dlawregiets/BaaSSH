@@ -201,11 +201,8 @@ build_ghostty() {
 ensure_zig
 echo "Using Zig $("$ZIG" version)"
 
-build_openssl x86_64
 build_openssl arm64
-build_libssh2 x86_64 x86_64
 build_libssh2 arm64 arm64-v8a
-build_ghostty x86_64 x86_64
 build_ghostty arm64 aarch64
 
 echo "Toolchains ready in $TOOLS_BUILD"

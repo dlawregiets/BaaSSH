@@ -4,7 +4,7 @@ set -euo pipefail
 # P1 native build. Dependency archives are expected under BAASSH_TOOLS_BUILD.
 # Override the roots if your toolchain lives elsewhere.
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ABI="${1:-x86_64}"
+ABI="${1:-arm64-v8a}"
 TOOLS_BUILD="${BAASSH_TOOLS_BUILD:-$ROOT/.toolchains/build}"
 NDK="${ANDROID_NDK_HOME:-$ROOT/.toolchains/ndk}"
 JAVA_HOME="${JAVA_HOME:-$ROOT/.toolchains/jdk-21}"
@@ -16,15 +16,6 @@ NINJA="${NINJA:-$ROOT/.toolchains/ninja/ninja.bin}"
 export PATH="$ROOT/.toolchains/cmake/bin:$ROOT/.toolchains/ninja:$PATH"
 
 case "$ABI" in
-  x86_64)
-    ANDROID_ABI="x86_64"
-    GHOSTTY_LIB="$TOOLS_BUILD/ghostty-vt-x86_64/lib/libghostty-vt.a"
-    GHOSTTY_INCLUDE="$TOOLS_BUILD/ghostty-vt-x86_64/include"
-    LIBSSH2_LIB="$TOOLS_BUILD/libssh2-install-x86_64/lib/libssh2.a"
-    LIBSSH2_INCLUDE="$TOOLS_BUILD/libssh2-install-x86_64/include"
-    OPENSSL_LIB="$TOOLS_BUILD/openssl-install-x86_64/lib/libcrypto.a"
-    OPENSSL_INCLUDE="$TOOLS_BUILD/openssl-install-x86_64/include"
-    ;;
   arm64-v8a|arm64)
     ABI="arm64-v8a"
     ANDROID_ABI="arm64-v8a"
@@ -36,7 +27,7 @@ case "$ABI" in
     OPENSSL_INCLUDE="$TOOLS_BUILD/openssl-install-arm64/include"
     ;;
   *)
-    echo "usage: $0 [x86_64|arm64-v8a]" >&2
+    echo "usage: $0 [arm64-v8a]" >&2
     exit 2
     ;;
 esac
