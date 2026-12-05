@@ -11,6 +11,7 @@ import com.dlawregiets.baassh.core.data.RoomShortcutRepository
 import com.dlawregiets.baassh.core.data.ShortcutRepository
 import com.dlawregiets.baassh.core.security.KeystoreSecretStore
 import com.dlawregiets.baassh.core.security.SecretStore
+import com.dlawregiets.baassh.core.update.UpdateController
 import com.dlawregiets.baassh.feature.terminal.TerminalController
 
 class AppContainer(
@@ -36,6 +37,9 @@ class AppContainer(
     }
     val sessionPreferences: com.dlawregiets.baassh.core.terminal.SessionPreferences by lazy {
         PrefsSessionPreferences(context.applicationContext)
+    }
+    val updateController: UpdateController by lazy {
+        UpdateController(context.applicationContext, BuildConfig.VERSION_CODE)
     }
     val terminalController: TerminalController by lazy {
         TerminalController(

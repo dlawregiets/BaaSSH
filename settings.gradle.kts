@@ -26,6 +26,7 @@ include(
     ":core:session",
     ":core:security",
     ":core:data",
+    ":core:update",
     ":feature:hosts",
     ":feature:keys",
     ":feature:terminal",
