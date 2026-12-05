@@ -508,9 +508,14 @@ class TerminalController(
             val privateKey = unlocked.privateKey.copy()
             val passphrase = unlocked.passphrase
             unlocked.privateKey.close()
+            android.util.Log.i(
+                "BaasshConnect",
+                "unlocked key ${keyId} for ${host.username}@${host.host}, authenticating",
+            )
             val result = withContext(Dispatchers.IO) {
                 s.authPublicKey(host.username, privateKey, passphrase?.concatToString())
             }
+            android.util.Log.i("BaasshConnect", "key auth result=$result")
             privateKey.fill(0)
             passphrase?.fill('\u0000')
             result

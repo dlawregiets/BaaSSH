@@ -3,7 +3,7 @@ package com.dlawregiets.baassh.core.security
 import android.os.Build
 import androidx.biometric.BiometricManager
 
-enum class SecretKind { PRIVATE_KEY, KEY_PASSPHRASE, PASSWORD }
+enum class SecretKind { PRIVATE_KEY, PASSWORD }
 enum class SecretProtection { BIOMETRIC, DEVICE_CREDENTIAL, NONE }
 
 const val NEEDS_DEVICE_LOCK_MESSAGE =

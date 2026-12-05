@@ -101,7 +101,7 @@ class TerminalRestoreTest {
 
     private class FakeKeys : KeyRepository {
         override fun observeAll(): Flow<List<SshKeySummary>> = emptyFlow()
-        override suspend fun generate(name: String, passphrase: CharArray?): SshKeySummary = error("unused")
+        override suspend fun generate(name: String): SshKeySummary = error("unused")
         override suspend fun importPem(name: String, pem: ByteArray, passphrase: CharArray?): SshKeySummary =
             error("unused")
         override suspend fun delete(id: String) = Unit

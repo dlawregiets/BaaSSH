@@ -82,6 +82,17 @@ static long now_ms(void) {
   return (long)ts.tv_sec * 1000L + ts.tv_nsec / 1000000L;
 }
 
+/* The non-blocking loops below have no deadline, so a permanent EAGAIN leaves
+ * the tab on "connecting" with nothing logged. Wait, and say so once per
+ * phase after ten seconds, so a stall is never silent. */
+static void wait_or_report(SshHandle *h, long started, int *warned, const char *phase) {
+  if (!*warned && now_ms() - started > 10000) {
+    LOGE("%s still EAGAIN after %ld ms", phase, now_ms() - started);
+    *warned = 1;
+  }
+  wait_session(h, 500);
+}
+
 /* A mobile link that dies without a FIN/RST (network switch, NAT timeout) leaves
  * a socket that still accepts writes. Without keepalives the session looks
  * connected forever and every keystroke is swallowed, so let the kernel surface
@@ -320,13 +331,25 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPublicKey(
   jbyte *key = (*env)->GetByteArrayElements(env, private_key, NULL);
   if (!user_c || !key) return -1;
 
+  long started = now_ms();
+  int warned = 0;
+
   for (;;) {
     int rc = libssh2_userauth_publickey_frommemory(
         h->session, user_c, (size_t)strlen(user_c), NULL, 0,
         (const char *)key, (size_t)key_len, pass_c);
     if (rc == LIBSSH2_ERROR_EAGAIN) {
-      wait_session(h, 500);
+      wait_or_report(h, started, &warned, "userauth_publickey");
       continue;
+    }
+    if (rc != 0) {
+      char *errmsg = NULL;
+      int errlen = 0;
+      int errcode = libssh2_session_last_error(h->session, &errmsg, &errlen, 0);
+      /* Key bytes and passphrase stay out of the log; length plus the libssh2
+       * error separates a PEM parse failure from a server-side rejection. */
+      LOGE("userauth_publickey rc=%d errno=%d key_len=%d passphrase=%s msg=%s", rc,
+           errcode, (int)key_len, pass_c ? "yes" : "no", errmsg ? errmsg : "(none)");
     }
     (*env)->ReleaseByteArrayElements(env, private_key, key, JNI_ABORT);
     (*env)->ReleaseStringUTFChars(env, user, user_c);
@@ -343,15 +366,21 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_openShell(
   (void)thiz;
   SshHandle *h = (SshHandle *)(intptr_t)handle;
   if (!h || !h->session) return -1;
+  long started = now_ms();
+  int warned = 0;
   for (;;) {
     h->channel = libssh2_channel_open_session(h->session);
     if (h->channel) break;
-    if (libssh2_session_last_errno(h->session) == LIBSSH2_ERROR_EAGAIN) {
-      wait_session(h, 500);
+    int err = libssh2_session_last_errno(h->session);
+    if (err == LIBSSH2_ERROR_EAGAIN) {
+      wait_or_report(h, started, &warned, "channel open");
       continue;
     }
+    LOGE("channel open failed: %d", err);
     return -1;
   }
+  started = now_ms();
+  warned = 0;
   for (;;) {
     int rc = libssh2_channel_request_pty_ex(h->channel, "xterm-256color",
                                             (unsigned int)strlen("xterm-256color"),
@@ -359,30 +388,36 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_openShell(
                                             (int)px_width, (int)px_height);
     if (rc == 0) break;
     if (rc == LIBSSH2_ERROR_EAGAIN) {
-      wait_session(h, 500);
+      wait_or_report(h, started, &warned, "pty request");
       continue;
     }
+    LOGE("pty request failed: %d", rc);
     return -1;
   }
   if (forward_agent) {
+    started = now_ms();
+    warned = 0;
     for (;;) {
       int rc = libssh2_channel_request_auth_agent(h->channel);
       if (rc == 0) break;
       if (rc == LIBSSH2_ERROR_EAGAIN) {
-        wait_session(h, 500);
+        wait_or_report(h, started, &warned, "agent forwarding request");
         continue;
       }
       LOGE("auth agent request failed: %d", rc);
       break;
     }
   }
+  started = now_ms();
+  warned = 0;
   for (;;) {
     int rc = libssh2_channel_shell(h->channel);
     if (rc == 0) return 0;
     if (rc == LIBSSH2_ERROR_EAGAIN) {
-      wait_session(h, 500);
+      wait_or_report(h, started, &warned, "shell request");
       continue;
     }
+    LOGE("shell request failed: %d", rc);
     return -1;
   }
 }

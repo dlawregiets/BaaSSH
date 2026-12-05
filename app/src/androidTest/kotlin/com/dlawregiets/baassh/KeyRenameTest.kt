@@ -39,7 +39,7 @@ class KeyRenameTest {
         var renamed: Pair<String, String>? = null
         val repository = object : KeyRepository {
             override fun observeAll(): Flow<List<SshKeySummary>> = flowOf(listOf(summary))
-            override suspend fun generate(name: String, passphrase: CharArray?) = summary
+            override suspend fun generate(name: String) = summary
             override suspend fun importPem(name: String, pem: ByteArray, passphrase: CharArray?) = summary
             override suspend fun delete(id: String) = Unit
             override suspend fun rename(id: String, name: String) {

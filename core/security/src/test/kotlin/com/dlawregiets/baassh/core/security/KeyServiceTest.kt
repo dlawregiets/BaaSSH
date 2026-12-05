@@ -2,6 +2,7 @@ package com.dlawregiets.baassh.core.security
 
 import com.dlawregiets.baassh.core.model.KeyAlgorithm
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -111,12 +112,17 @@ class KeyServiceTest {
     }
 
     @Test
-    fun generatedP384KeyCanBePassphraseProtected() {
-        val generated = service.generate("p384-pass".toCharArray())
-        assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("ENCRYPTED PRIVATE KEY"))
-        assertThrows(PassphraseRequiredException::class.java) {
-            service.importPem(generated.privateKeyPem)
-        }
+    fun generatedKeysNeedNoPassphrase() {
+        // A generated key holds one secret: the Keystore unlock. A second secret
+        // would mean a second biometric prompt for every connection.
+        val generated = service.generate()
+        assertFalse(
+            generated.privateKeyPem.toString(Charsets.US_ASCII).contains("ENCRYPTED"),
+        )
+        assertEquals(
+            generated.fingerprintSha256,
+            service.importPem(generated.privateKeyPem).fingerprintSha256,
+        )
     }
 
     @Test

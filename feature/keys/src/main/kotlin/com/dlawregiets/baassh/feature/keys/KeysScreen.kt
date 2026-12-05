@@ -78,7 +78,6 @@ fun KeysScreen(
     var generating by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     var pendingNameImport by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
-    var pendingGenerate by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<SshKeySummary?>(null) }
 
     fun importBytes(name: String, bytes: ByteArray) {
@@ -157,7 +156,7 @@ fun KeysScreen(
                 Icon(Icons.Outlined.Shield, null, tint = BaasshColors.Cyan, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
                 Text(
-                    "Biometric or screen-lock authentication protects key use. Keys and passphrases never appear in backups or logs.",
+                    "Fingerprint or screen-lock unlock is this key's passphrase: there is no second secret to type. Keys never appear in backups or logs.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = BaasshColors.TextSoft,
                 )
@@ -233,7 +232,14 @@ fun KeysScreen(
             onDismiss = { generating = false },
             onGenerate = { name ->
                 generating = false
-                pendingGenerate = name
+                scope.launch {
+                    try {
+                        keyRepository.generate(name)
+                        error = null
+                    } catch (e: Exception) {
+                        error = e.message ?: "Key generation failed"
+                    }
+                }
             },
         )
     }
@@ -296,41 +302,6 @@ fun KeysScreen(
                         error = null
                     } catch (e: Exception) {
                         error = e.message ?: "Rename failed"
-                    }
-                }
-            },
-        )
-    }
-
-    pendingGenerate?.let { name ->
-        PrivateInputDialog(
-            title = "Protect this key",
-            subtitle = "Add an optional passphrase. It is stored with the key in the Keystore.",
-            submitLabel = "Use passphrase",
-            cancelLabel = "No passphrase",
-            onCancel = {
-                pendingGenerate = null
-                scope.launch {
-                    try {
-                        keyRepository.generate(name, null)
-                        error = null
-                    } catch (e: Exception) {
-                        error = e.message ?: "Key generation failed"
-                    }
-                }
-            },
-            onSubmit = { passphraseBytes ->
-                val passphrase = passphraseBytes.toString(Charsets.UTF_8).toCharArray()
-                passphraseBytes.fill(0)
-                pendingGenerate = null
-                scope.launch {
-                    try {
-                        keyRepository.generate(name, passphrase)
-                        error = null
-                    } catch (e: Exception) {
-                        error = e.message ?: "Key generation failed"
-                    } finally {
-                        passphrase.fill('\u0000')
                     }
                 }
             },
@@ -473,7 +444,7 @@ private fun GenerateKeyDialog(
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "A biometric prompt is required to wrap the private key.",
+                    "Unlocking it with your fingerprint or screen lock is its passphrase.",
                     color = BaasshColors.Muted,
                     style = MaterialTheme.typography.bodyMedium,
                 )

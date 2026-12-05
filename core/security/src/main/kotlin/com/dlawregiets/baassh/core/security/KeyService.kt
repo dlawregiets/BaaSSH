@@ -26,12 +26,9 @@ import org.bouncycastle.openssl.PEMParser
 import org.bouncycastle.openssl.PEMEncryptedKeyPair
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter
-import org.bouncycastle.openssl.jcajce.JceOpenSSLPKCS8EncryptorBuilder
 import org.bouncycastle.openssl.jcajce.JcePEMDecryptorProviderBuilder
 import org.bouncycastle.openssl.jcajce.JceOpenSSLPKCS8DecryptorProviderBuilder
-import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers
 import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfo
-import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfoBuilder
 import java.io.StringReader
 import java.io.StringWriter
 import java.math.BigInteger
@@ -56,7 +53,7 @@ class KeyService {
 
     private val random = SecureRandom()
 
-    fun generate(passphrase: CharArray? = null): KeyMaterial = generateEcdsa(passphrase)
+    fun generate(): KeyMaterial = generateEcdsa()
 
     fun importPem(pem: ByteArray, passphrase: CharArray? = null): KeyMaterial {
         val text = pem.toString(Charsets.UTF_8)
@@ -216,13 +213,13 @@ class KeyService {
 
 
 
-    private fun generateEcdsa(passphrase: CharArray?): KeyMaterial {
+    private fun generateEcdsa(): KeyMaterial {
         val generator = KeyPairGenerator.getInstance("EC")
         generator.initialize(java.security.spec.ECGenParameterSpec("secp384r1"), random)
-        return material(KeyAlgorithm.ECDSA_P384, generator.generateKeyPair(), passphrase)
+        return material(KeyAlgorithm.ECDSA_P384, generator.generateKeyPair())
     }
 
-    private fun material(algorithm: KeyAlgorithm, pair: KeyPair, passphrase: CharArray? = null): KeyMaterial {
+    private fun material(algorithm: KeyAlgorithm, pair: KeyPair): KeyMaterial {
         val public = pair.public
         if (public is ECPublicKey && public.params.order.bitLength() != 384) throw SecretException(UNSUPPORTED_CURVE)
         val wire = when (public) {
@@ -244,7 +241,6 @@ class KeyService {
         val publicKey = "${prefixFor(algorithm)} " + Base64.getEncoder().encodeToString(wire) + " baassh"
         val pem = toPem(
             org.bouncycastle.asn1.pkcs.PrivateKeyInfo.getInstance(pair.private.encoded),
-            passphrase,
         )
         return KeyMaterial(
             algorithm = algorithm,
@@ -305,19 +301,9 @@ class KeyService {
         return String(bytes, offset, length, Charsets.US_ASCII) != "none"
     }
 
-    private fun toPem(info: org.bouncycastle.asn1.pkcs.PrivateKeyInfo, passphrase: CharArray? = null): ByteArray {
+    private fun toPem(info: org.bouncycastle.asn1.pkcs.PrivateKeyInfo): ByteArray {
         val writer = StringWriter()
         JcaPEMWriter(writer).use { pem ->
-            if (passphrase != null && passphrase.isNotEmpty()) {
-                val encryptor = JceOpenSSLPKCS8EncryptorBuilder(PKCSObjectIdentifiers.pbeWithSHAAnd3_KeyTripleDES_CBC)
-                    .setProvider("BC")
-                    .setPassword(passphrase)
-                    .build()
-                val encrypted = PKCS8EncryptedPrivateKeyInfoBuilder(info).build(encryptor)
-                val body = Base64.getMimeEncoder(64, "\n".toByteArray()).encodeToString(encrypted.encoded)
-                return "-----BEGIN ENCRYPTED PRIVATE KEY-----\n$body\n-----END ENCRYPTED PRIVATE KEY-----\n"
-                    .toByteArray(Charsets.US_ASCII)
-            }
             pem.writeObject(org.bouncycastle.openssl.PKCS8Generator(info, null))
         }
         return writer.toString().toByteArray(Charsets.US_ASCII)
