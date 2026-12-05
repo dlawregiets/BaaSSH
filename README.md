@@ -107,8 +107,11 @@ optional agent-forwarding fixture on port 2224.
 ./scripts/test-ssh-server.sh stop
 ```
 
-`testing/ssh-server/test_client_ed25519` is a disposable fixture key. It is
-authorized only by the local test server.
+`testing/ssh-server/test_client_ed25519` and `test_client_ecdsa384` are
+disposable fixture keys. They are authorized only by the local test server.
+
+The app generates ECDSA P-384 keys. Ed25519 and RSA keys can still be imported
+and used.
 
 The agent fixture tests skip when the server is absent:
 

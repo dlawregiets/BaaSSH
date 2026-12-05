@@ -27,12 +27,13 @@ start() {
   if [[ ! -f "$HOST_KEY" ]]; then
     ssh-keygen -q -t ed25519 -N '' -f "$HOST_KEY" </dev/null
   fi
-  # The committed test key is disposable and only authorizes this local fixture.
-  if [[ -f "$SERVER_DIR/test_client_ed25519.pub" ]]; then
-    touch "$AUTH_KEYS"
-    cat "$SERVER_DIR/test_client_ed25519.pub" >> "$AUTH_KEYS"
-    sort -u "$AUTH_KEYS" -o "$AUTH_KEYS"
-  fi
+  # The committed test keys are disposable and only authorize this local fixture.
+  for pub in "$SERVER_DIR"/test_client_*.pub; do
+    [[ -f "$pub" ]] || continue
+    cat "$pub" >> "$AUTH_KEYS"
+  done
+  touch "$AUTH_KEYS"
+  sort -u "$AUTH_KEYS" -o "$AUTH_KEYS"
   if [[ -f "$AUTH_KEYS" ]]; then
     AUTH_ARGS=(-authorized-keys "$AUTH_KEYS")
   else

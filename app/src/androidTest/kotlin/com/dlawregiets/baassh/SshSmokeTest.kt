@@ -66,6 +66,19 @@ class SshSmokeTest {
     }
 
     @Test
+    fun p384PublicKeyAuthWorks() {
+        val key = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("test_client_ecdsa384")
+            .use { it.readBytes() }
+        SshSession().use { session ->
+            assertTrue("connect failed", session.connect("10.0.2.2", 2222))
+            assertNotNull(session.hostKey)
+            assertTrue("p384 key auth failed", session.authPublicKey("tester", key))
+            assertTrue("shell failed", session.openShell(80, 24))
+        }
+    }
+
+    @Test
     fun publicKeyAuthWorks() {
         val key = InstrumentationRegistry.getInstrumentation().context.assets
             .open("test_client_ed25519")
