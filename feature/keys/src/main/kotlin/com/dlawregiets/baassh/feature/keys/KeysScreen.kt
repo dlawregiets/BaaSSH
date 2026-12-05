@@ -203,7 +203,7 @@ fun KeysScreen(
         BaasshSectionLabel("Vault", "${keys.size} keys")
         if (keys.isEmpty()) {
             Text(
-                "No keys yet. Generate an Ed25519 key or import a PEM key.",
+                "No keys yet. Generate an ECDSA P-384 key or import a PEM key.",
                 color = BaasshColors.Muted,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(vertical = 12.dp),
