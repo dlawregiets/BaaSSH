@@ -62,6 +62,37 @@ class KeyServiceTest {
         assertTrue(rsaSig.size > 100)
     }
 
+    @Test
+    fun generatesP384KeyWithNistp384WireFormat() {
+        val generated = service.generate(KeyAlgorithm.ECDSA_P384)
+        assertTrue(generated.publicKeyOpenSsh.startsWith("ecdsa-sha2-nistp384 "))
+        assertTrue(generated.fingerprintSha256.startsWith("SHA256:"))
+        // BouncyCastle writes EC PrivateKeyInfo as SEC1; libssh2, OpenSSH and importPem all accept it.
+        assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("BEGIN EC PRIVATE KEY"))
+
+        val wire = java.util.Base64.getDecoder().decode(generated.publicKeyOpenSsh.split(' ')[1])
+        assertEquals("ecdsa-sha2-nistp384", readSshString(wire, 0))
+        val curveOffset = 4 + "ecdsa-sha2-nistp384".length
+        assertEquals("nistp384", readSshString(wire, curveOffset))
+        val pointOffset = curveOffset + 4 + "nistp384".length
+        val pointLength = ((wire[pointOffset].toInt() and 0xff) shl 24) or
+            ((wire[pointOffset + 1].toInt() and 0xff) shl 16) or
+            ((wire[pointOffset + 2].toInt() and 0xff) shl 8) or
+            (wire[pointOffset + 3].toInt() and 0xff)
+        assertEquals(97, pointLength)
+        assertEquals(4.toByte(), wire[pointOffset + 4])
+        assertEquals(pointOffset + 4 + 97, wire.size)
+    }
+
+    @Test
+    fun generatedP384KeyCanBePassphraseProtected() {
+        val generated = service.generate(KeyAlgorithm.ECDSA_P384, "p384-pass".toCharArray())
+        assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("ENCRYPTED PRIVATE KEY"))
+        assertThrows(PassphraseRequiredException::class.java) {
+            service.importPem(generated.privateKeyPem)
+        }
+    }
+
     private fun readSshString(data: ByteArray, offset: Int): String {
         val length = ((data[offset].toInt() and 0xff) shl 24) or
             ((data[offset + 1].toInt() and 0xff) shl 16) or

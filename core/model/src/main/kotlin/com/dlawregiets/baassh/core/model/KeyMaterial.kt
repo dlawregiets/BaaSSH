@@ -2,7 +2,7 @@ package com.dlawregiets.baassh.core.model
 
 import java.time.Instant
 
-enum class KeyAlgorithm { ED25519, RSA_4096 }
+enum class KeyAlgorithm { ED25519, RSA_4096, ECDSA_P384 }
 
 data class KeyMaterial(
     val algorithm: KeyAlgorithm,

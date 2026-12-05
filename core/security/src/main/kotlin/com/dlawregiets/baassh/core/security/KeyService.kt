@@ -32,15 +32,20 @@ import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfo
 import org.bouncycastle.pkcs.PKCS8EncryptedPrivateKeyInfoBuilder
 import java.io.StringReader
 import java.io.StringWriter
+import java.math.BigInteger
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.SecureRandom
 import java.security.Security
+import java.security.interfaces.ECPublicKey
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.RSAKeyGenParameterSpec
 import java.util.Base64
 
 class PassphraseRequiredException : SecretException("This key needs a passphrase")
+
+private const val ECDSA_NAME = "ecdsa-sha2-nistp384"
+private const val ECDSA_CURVE = "nistp384"
 
 class KeyService {
     init {
@@ -52,6 +57,7 @@ class KeyService {
     fun generate(algorithm: KeyAlgorithm, passphrase: CharArray? = null): KeyMaterial = when (algorithm) {
         KeyAlgorithm.ED25519 -> generateEd25519(passphrase)
         KeyAlgorithm.RSA_4096 -> generateRsa(passphrase)
+        KeyAlgorithm.ECDSA_P384 -> generateEcdsa(passphrase)
     }
 
     fun importPem(pem: ByteArray, passphrase: CharArray? = null): KeyMaterial {
@@ -202,6 +208,12 @@ class KeyService {
         return material(KeyAlgorithm.RSA_4096, pair, passphrase)
     }
 
+    private fun generateEcdsa(passphrase: CharArray?): KeyMaterial {
+        val generator = KeyPairGenerator.getInstance("EC")
+        generator.initialize(java.security.spec.ECGenParameterSpec("secp384r1"), random)
+        return material(KeyAlgorithm.ECDSA_P384, generator.generateKeyPair(), passphrase)
+    }
+
     private fun material(algorithm: KeyAlgorithm, pair: KeyPair, passphrase: CharArray? = null): KeyMaterial {
         val wire = when (val public = pair.public) {
             is RSAPublicKey -> {
@@ -209,13 +221,21 @@ class KeyService {
                     mpint(public.publicExponent.toByteArray()) +
                     mpint(public.modulus.toByteArray())
             }
+            is ECPublicKey -> {
+                writeString(ECDSA_NAME) + writeString(ECDSA_CURVE) +
+                    sshString(ecPointWire(public.w.affineX, public.w.affineY))
+            }
             else -> {
                 val params = org.bouncycastle.crypto.util.PublicKeyFactory.createKey(public.encoded)
                     as Ed25519PublicKeyParameters
                 OpenSSHPublicKeyUtil.encodePublicKey(params)
             }
         }
-        val prefix = if (algorithm == KeyAlgorithm.RSA_4096) "ssh-rsa" else "ssh-ed25519"
+        val prefix = when (algorithm) {
+            KeyAlgorithm.RSA_4096 -> "ssh-rsa"
+            KeyAlgorithm.ED25519 -> "ssh-ed25519"
+            KeyAlgorithm.ECDSA_P384 -> ECDSA_NAME
+        }
         val publicKey = "$prefix " + Base64.getEncoder().encodeToString(wire) + " baassh"
         val pem = toPem(
             org.bouncycastle.asn1.pkcs.PrivateKeyInfo.getInstance(pair.private.encoded),
@@ -289,6 +309,14 @@ class KeyService {
             pem.writeObject(info)
         }
         return writer.toString().toByteArray(Charsets.US_ASCII)
+    }
+
+    private fun ecPointWire(x: BigInteger, y: BigInteger): ByteArray =
+        byteArrayOf(4) + fixedWidth(x, 48) + fixedWidth(y, 48)
+
+    private fun fixedWidth(value: BigInteger, size: Int): ByteArray {
+        val raw = value.toByteArray().takeLast(size)
+        return ByteArray(size - raw.size) + raw
     }
 
     private fun fingerprint(wire: ByteArray): String {
