@@ -8,6 +8,7 @@ import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.digests.SHA512Digest
 import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
 import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
+import org.bouncycastle.crypto.params.ECPrivateKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
 import org.bouncycastle.crypto.params.RSAPrivateCrtKeyParameters
@@ -46,6 +47,7 @@ class PassphraseRequiredException : SecretException("This key needs a passphrase
 
 private const val ECDSA_NAME = "ecdsa-sha2-nistp384"
 private const val ECDSA_CURVE = "nistp384"
+private const val UNSUPPORTED_CURVE = "Only secp384r1 EC keys are supported"
 
 class KeyService {
     init {
@@ -66,6 +68,7 @@ class KeyService {
         val keyPair = parseKeyPair(pem, passphrase)
         val algorithm = when (keyPair.public) {
             is java.security.interfaces.RSAPublicKey -> KeyAlgorithm.RSA_4096
+            is ECPublicKey -> KeyAlgorithm.ECDSA_P384
             else -> KeyAlgorithm.ED25519
         }
         return material(algorithm, keyPair)
@@ -78,7 +81,11 @@ class KeyService {
         val obj = parser.use { it.readObject() }
             ?: throw SecretException("No key found in file")
         return when (obj) {
-            is PEMKeyPair -> converter.getKeyPair(obj)
+            is PEMKeyPair -> if (obj.publicKeyInfo == null) {
+                deriveKeyPair(obj.privateKeyInfo, converter.getPrivateKey(obj.privateKeyInfo))
+            } else {
+                converter.getKeyPair(obj)
+            }
             is org.bouncycastle.asn1.pkcs.PrivateKeyInfo -> {
                 val private = converter.getPrivateKey(obj)
                 deriveKeyPair(obj, private)
@@ -178,6 +185,19 @@ class KeyService {
                     java.security.spec.RSAPublicKeySpec(parameter.modulus, parameter.publicExponent),
                 )
             }
+            is ECPrivateKeyParameters -> {
+                if (parameter.parameters.curve.fieldSize != 384) throw SecretException(UNSUPPORTED_CURVE)
+                val q = parameter.parameters.g.multiply(parameter.d).normalize()
+                val curve = java.security.AlgorithmParameters.getInstance("EC").apply {
+                    init(java.security.spec.ECGenParameterSpec("secp384r1"))
+                }.getParameterSpec(java.security.spec.ECParameterSpec::class.java)
+                java.security.KeyFactory.getInstance("EC", "BC").generatePublic(
+                    java.security.spec.ECPublicKeySpec(
+                        java.security.spec.ECPoint(q.affineXCoord.toBigInteger(), q.affineYCoord.toBigInteger()),
+                        curve,
+                    ),
+                )
+            }
             else -> throw SecretException("Unsupported private key type")
         }
         return KeyPair(public, private)
@@ -215,7 +235,9 @@ class KeyService {
     }
 
     private fun material(algorithm: KeyAlgorithm, pair: KeyPair, passphrase: CharArray? = null): KeyMaterial {
-        val wire = when (val public = pair.public) {
+        val public = pair.public
+        if (public is ECPublicKey && public.params.order.bitLength() != 384) throw SecretException(UNSUPPORTED_CURVE)
+        val wire = when (public) {
             is RSAPublicKey -> {
                 writeString("ssh-rsa") +
                     mpint(public.publicExponent.toByteArray()) +
@@ -231,12 +253,7 @@ class KeyService {
                 OpenSSHPublicKeyUtil.encodePublicKey(params)
             }
         }
-        val prefix = when (algorithm) {
-            KeyAlgorithm.RSA_4096 -> "ssh-rsa"
-            KeyAlgorithm.ED25519 -> "ssh-ed25519"
-            KeyAlgorithm.ECDSA_P384 -> ECDSA_NAME
-        }
-        val publicKey = "$prefix " + Base64.getEncoder().encodeToString(wire) + " baassh"
+        val publicKey = "${prefixFor(algorithm)} " + Base64.getEncoder().encodeToString(wire) + " baassh"
         val pem = toPem(
             org.bouncycastle.asn1.pkcs.PrivateKeyInfo.getInstance(pair.private.encoded),
             passphrase,
@@ -262,17 +279,24 @@ class KeyService {
         } else {
             OpenSSHPrivateKeyUtil.parsePrivateKeyBlob(bytes, passphrase.concatToString().toByteArray())
         }
-        val publicParameter = when (parameter) {
-            is Ed25519PrivateKeyParameters -> parameter.generatePublicKey()
-            is RSAPrivateCrtKeyParameters -> parameter
+        val (algorithm, wire) = when (parameter) {
+            is Ed25519PrivateKeyParameters ->
+                KeyAlgorithm.ED25519 to OpenSSHPublicKeyUtil.encodePublicKey(parameter.generatePublicKey())
+            is RSAPrivateCrtKeyParameters ->
+                KeyAlgorithm.RSA_4096 to OpenSSHPublicKeyUtil.encodePublicKey(parameter)
+            is ECPrivateKeyParameters -> {
+                if (parameter.parameters.curve.fieldSize != 384) throw SecretException(UNSUPPORTED_CURVE)
+                val q = parameter.parameters.g.multiply(parameter.d).normalize()
+                KeyAlgorithm.ECDSA_P384 to (
+                    writeString(ECDSA_NAME) + writeString(ECDSA_CURVE) +
+                        sshString(ecPointWire(q.affineXCoord.toBigInteger(), q.affineYCoord.toBigInteger()))
+                    )
+            }
             else -> throw SecretException("Unsupported OpenSSH key type")
         }
-        val wire = OpenSSHPublicKeyUtil.encodePublicKey(publicParameter)
-        val algorithm = if (publicParameter is RSAPrivateCrtKeyParameters) KeyAlgorithm.RSA_4096 else KeyAlgorithm.ED25519
-        val prefix = if (algorithm == KeyAlgorithm.RSA_4096) "ssh-rsa" else "ssh-ed25519"
         return KeyMaterial(
             algorithm = algorithm,
-            publicKeyOpenSsh = "$prefix " + Base64.getEncoder().encodeToString(wire) + " baassh",
+            publicKeyOpenSsh = "${prefixFor(algorithm)} " + Base64.getEncoder().encodeToString(wire) + " baassh",
             fingerprintSha256 = fingerprint(wire),
             privateKeyPem = toPem(PrivateKeyInfoFactory.createPrivateKeyInfo(parameter)),
         )
@@ -306,9 +330,15 @@ class KeyService {
                 return "-----BEGIN ENCRYPTED PRIVATE KEY-----\n$body\n-----END ENCRYPTED PRIVATE KEY-----\n"
                     .toByteArray(Charsets.US_ASCII)
             }
-            pem.writeObject(info)
+            pem.writeObject(org.bouncycastle.openssl.PKCS8Generator(info, null))
         }
         return writer.toString().toByteArray(Charsets.US_ASCII)
+    }
+
+    private fun prefixFor(algorithm: KeyAlgorithm): String = when (algorithm) {
+        KeyAlgorithm.RSA_4096 -> "ssh-rsa"
+        KeyAlgorithm.ED25519 -> "ssh-ed25519"
+        KeyAlgorithm.ECDSA_P384 -> ECDSA_NAME
     }
 
     private fun ecPointWire(x: BigInteger, y: BigInteger): ByteArray =

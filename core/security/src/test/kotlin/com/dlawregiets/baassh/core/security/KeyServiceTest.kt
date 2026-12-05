@@ -67,8 +67,7 @@ class KeyServiceTest {
         val generated = service.generate(KeyAlgorithm.ECDSA_P384)
         assertTrue(generated.publicKeyOpenSsh.startsWith("ecdsa-sha2-nistp384 "))
         assertTrue(generated.fingerprintSha256.startsWith("SHA256:"))
-        // BouncyCastle writes EC PrivateKeyInfo as SEC1; libssh2, OpenSSH and importPem all accept it.
-        assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("BEGIN EC PRIVATE KEY"))
+        assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("BEGIN PRIVATE KEY"))
 
         val wire = java.util.Base64.getDecoder().decode(generated.publicKeyOpenSsh.split(' ')[1])
         assertEquals("ecdsa-sha2-nistp384", readSshString(wire, 0))
@@ -82,6 +81,31 @@ class KeyServiceTest {
         assertEquals(97, pointLength)
         assertEquals(4.toByte(), wire[pointOffset + 4])
         assertEquals(pointOffset + 4 + 97, wire.size)
+    }
+
+    @Test
+    fun importsOpenSshP384Key() {
+        val pem = checkNotNull(javaClass.classLoader?.getResourceAsStream("test_client_ecdsa384"))
+            .use { it.readBytes() }
+        val imported = service.importPem(pem)
+        assertEquals(KeyAlgorithm.ECDSA_P384, imported.algorithm)
+        assertTrue(imported.publicKeyOpenSsh.startsWith("ecdsa-sha2-nistp384 "))
+    }
+
+    @Test
+    fun importsOwnGeneratedP384Pem() {
+        val generated = service.generate(KeyAlgorithm.ECDSA_P384)
+        val imported = service.importPem(generated.privateKeyPem)
+        assertEquals(KeyAlgorithm.ECDSA_P384, imported.algorithm)
+        assertEquals(generated.fingerprintSha256, imported.fingerprintSha256)
+    }
+
+    @Test
+    fun rejectsNonP384Curves() {
+        val pem = checkNotNull(javaClass.classLoader?.getResourceAsStream("test_client_ecdsa256"))
+            .use { it.readBytes() }
+        val thrown = assertThrows(SecretException::class.java) { service.importPem(pem) }
+        assertEquals("Only secp384r1 EC keys are supported", thrown.message)
     }
 
     @Test
