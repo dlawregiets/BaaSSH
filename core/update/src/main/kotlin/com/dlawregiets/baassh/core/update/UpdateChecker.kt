@@ -29,11 +29,23 @@ class UpdateChecker(
                 connection.errorStream?.close()
                 throw IOException("GitHub returned HTTP $code")
             }
-            val bytes = connection.inputStream.use { it.readNBytes(MAX_BODY_BYTES + 1) }
-            if (bytes.size > MAX_BODY_BYTES) throw IOException("GitHub response is too large")
+            val bytes = connection.inputStream.use { readBounded(it) }
             return bytes.toString(Charsets.UTF_8)
         } finally {
             connection.disconnect()
         }
+    }
+
+    // Not InputStream.readNBytes: that is API 33, and minSdk is 28.
+    private fun readBounded(input: java.io.InputStream): ByteArray {
+        val buffer = ByteArray(MAX_BODY_BYTES + 1)
+        var length = 0
+        while (length < buffer.size) {
+            val read = input.read(buffer, length, buffer.size - length)
+            if (read < 0) break
+            length += read
+        }
+        if (length > MAX_BODY_BYTES) throw IOException("GitHub response is too large")
+        return buffer.copyOf(length)
     }
 }

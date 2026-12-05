@@ -95,4 +95,13 @@ class UpdateCheckerTest {
             assertTrue(failure is IOException)
         }
     }
+
+    @Test
+    fun throwsWhenBodyIsTooLarge() {
+        StubServer(200, "x".repeat(1024 * 1024 + 1)).use { server ->
+            val failure = runCatching { runBlocking { UpdateChecker(server.url).checkForUpdate(6044) } }
+                .exceptionOrNull()
+            assertTrue(failure is IOException)
+        }
+    }
 }

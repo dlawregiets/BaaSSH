@@ -62,6 +62,8 @@ class UpdateController(
         if (current is UpdateState.Checking || current is UpdateState.Downloading) return
         if (!installer.canInstallPackages()) {
             _state.value = UpdateState.NeedsPermission
+            // One tap: explain why, then open the grant screen. Granting returns to this row.
+            installer.openInstallPermissionSettings()
             return
         }
         _state.value = UpdateState.Downloading(0)
@@ -86,6 +88,4 @@ class UpdateController(
             }
         }
     }
-
-    fun openInstallPermissionSettings() = installer.openInstallPermissionSettings()
 }

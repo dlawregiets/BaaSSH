@@ -332,8 +332,8 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.clickable {
                                 when (updateState) {
-                                    UpdateState.NeedsPermission -> update.openInstallPermissionSettings()
-                                    is UpdateState.Available -> update.install()
+                                    // After the grant, the same tap continues the install.
+                                    UpdateState.NeedsPermission, is UpdateState.Available -> update.install()
                                     else -> update.check()
                                 }
                             },
