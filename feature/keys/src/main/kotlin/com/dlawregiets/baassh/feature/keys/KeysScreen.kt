@@ -78,7 +78,7 @@ fun KeysScreen(
     var generating by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     var pendingNameImport by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
-    var pendingGenerate by remember { mutableStateOf<Pair<String, KeyAlgorithm>?>(null) }
+    var pendingGenerate by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<SshKeySummary?>(null) }
 
     fun importBytes(name: String, bytes: ByteArray) {
@@ -231,9 +231,9 @@ fun KeysScreen(
     if (generating) {
         GenerateKeyDialog(
             onDismiss = { generating = false },
-            onGenerate = { name, algorithm ->
+            onGenerate = { name ->
                 generating = false
-                pendingGenerate = name to algorithm
+                pendingGenerate = name
             },
         )
     }
@@ -302,7 +302,7 @@ fun KeysScreen(
         )
     }
 
-    pendingGenerate?.let { (name, algorithm) ->
+    pendingGenerate?.let { name ->
         PrivateInputDialog(
             title = "Protect this key",
             subtitle = "Add an optional passphrase. It is stored with the key in the Keystore.",
@@ -312,7 +312,7 @@ fun KeysScreen(
                 pendingGenerate = null
                 scope.launch {
                     try {
-                        keyRepository.generate(name, algorithm, null)
+                        keyRepository.generate(name, null)
                         error = null
                     } catch (e: Exception) {
                         error = e.message ?: "Key generation failed"
@@ -325,7 +325,7 @@ fun KeysScreen(
                 pendingGenerate = null
                 scope.launch {
                     try {
-                        keyRepository.generate(name, algorithm, passphrase)
+                        keyRepository.generate(name, passphrase)
                         error = null
                     } catch (e: Exception) {
                         error = e.message ?: "Key generation failed"
@@ -375,7 +375,11 @@ private fun KeyCard(
                 )
                 Spacer(Modifier.size(6.dp))
                 BaasshChip(
-                    if (key.algorithm == KeyAlgorithm.ED25519) "ED25519" else "RSA 4096",
+                    when (key.algorithm) {
+                        KeyAlgorithm.ED25519 -> "ED25519"
+                        KeyAlgorithm.RSA_4096 -> "RSA 4096"
+                        KeyAlgorithm.ECDSA_P384 -> "ECDSA P-384"
+                    },
                     BaasshColors.Lime,
                     BaasshColors.SurfaceHigh,
                 )
@@ -446,10 +450,9 @@ private fun KeyNameDialog(
 @Composable
 private fun GenerateKeyDialog(
     onDismiss: () -> Unit,
-    onGenerate: (String, KeyAlgorithm) -> Unit,
+    onGenerate: (String) -> Unit,
 ) {
-    var name by remember { mutableStateOf("id_ed25519") }
-    var algorithm by remember { mutableStateOf(KeyAlgorithm.ED25519) }
+    var name by remember { mutableStateOf("id_ecdsa") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Generate key", color = BaasshColors.Text) },
@@ -463,20 +466,11 @@ private fun GenerateKeyDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BaasshButton(
-                        "Ed25519",
-                        onClick = { algorithm = KeyAlgorithm.ED25519 },
-                        primary = algorithm == KeyAlgorithm.ED25519,
-                        modifier = Modifier.weight(1f),
-                    )
-                    BaasshButton(
-                        "RSA 4096",
-                        onClick = { algorithm = KeyAlgorithm.RSA_4096 },
-                        primary = algorithm == KeyAlgorithm.RSA_4096,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Text(
+                    "ECDSA P-384",
+                    color = BaasshColors.Dim,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "A biometric prompt is required to wrap the private key.",
@@ -486,7 +480,7 @@ private fun GenerateKeyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { if (name.isNotBlank()) onGenerate(name, algorithm) }) {
+            TextButton(onClick = { if (name.isNotBlank()) onGenerate(name) }) {
                 Text("Generate", color = BaasshColors.Cyan)
             }
         },

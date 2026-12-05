@@ -10,7 +10,6 @@ import com.dlawregiets.baassh.core.data.KnownHostRepository
 import com.dlawregiets.baassh.core.model.AuthMode
 import com.dlawregiets.baassh.core.model.HostId
 import com.dlawregiets.baassh.core.model.HostProfile
-import com.dlawregiets.baassh.core.model.KeyAlgorithm
 import com.dlawregiets.baassh.core.model.SshKeySummary
 import com.dlawregiets.baassh.core.security.SecretBytes
 import com.dlawregiets.baassh.feature.terminal.SavedTerminalTab
@@ -102,7 +101,7 @@ class TerminalRestoreTest {
 
     private class FakeKeys : KeyRepository {
         override fun observeAll(): Flow<List<SshKeySummary>> = emptyFlow()
-        override suspend fun generate(name: String, algorithm: KeyAlgorithm, passphrase: CharArray?): SshKeySummary = error("unused")
+        override suspend fun generate(name: String, passphrase: CharArray?): SshKeySummary = error("unused")
         override suspend fun importPem(name: String, pem: ByteArray, passphrase: CharArray?): SshKeySummary =
             error("unused")
         override suspend fun delete(id: String) = Unit

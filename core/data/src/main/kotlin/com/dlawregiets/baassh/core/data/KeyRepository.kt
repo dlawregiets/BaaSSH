@@ -22,7 +22,7 @@ data class UnlockedKey(
 
 interface KeyRepository {
     fun observeAll(): Flow<List<SshKeySummary>>
-    suspend fun generate(name: String, algorithm: KeyAlgorithm, passphrase: CharArray? = null): SshKeySummary
+    suspend fun generate(name: String, passphrase: CharArray? = null): SshKeySummary
     suspend fun importPem(name: String, pem: ByteArray, passphrase: CharArray? = null): SshKeySummary
     suspend fun delete(id: String)
     suspend fun rename(id: String, name: String)
@@ -40,9 +40,9 @@ class RoomKeyRepository(
         keys.map { it.toSummary(dao.countHostsUsing(it.id)) }
     }
 
-    override suspend fun generate(name: String, algorithm: KeyAlgorithm, passphrase: CharArray?): SshKeySummary {
+    override suspend fun generate(name: String, passphrase: CharArray?): SshKeySummary {
         requireKeyProtection()
-        val material = keyService.generate(algorithm, passphrase)
+        val material = keyService.generate(passphrase)
         val summary = persist(
             name,
             material.algorithm,

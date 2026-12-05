@@ -8,7 +8,6 @@ import com.dlawregiets.baassh.core.data.UnlockedKey
 import com.dlawregiets.baassh.core.model.AuthMode
 import com.dlawregiets.baassh.core.model.HostId
 import com.dlawregiets.baassh.core.model.HostProfile
-import com.dlawregiets.baassh.core.model.KeyAlgorithm
 import com.dlawregiets.baassh.core.data.KnownHost
 import com.dlawregiets.baassh.core.model.SshKeySummary
 import com.dlawregiets.baassh.core.security.KeyService
@@ -53,7 +52,7 @@ class TerminalAgentForwardingTest {
         )
         val keys = object : KeyRepository {
             override fun observeAll(): Flow<List<SshKeySummary>> = flowOf(listOf(summary))
-            override suspend fun generate(name: String, algorithm: KeyAlgorithm, passphrase: CharArray?) = summary
+            override suspend fun generate(name: String, passphrase: CharArray?) = summary
             override suspend fun importPem(name: String, pem: ByteArray, passphrase: CharArray?) = summary
             override suspend fun delete(id: String) = Unit
             override suspend fun rename(id: String, name: String) = Unit

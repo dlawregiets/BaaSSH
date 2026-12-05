@@ -26,45 +26,33 @@ class KeyServiceTest {
         assertTrue(imported.publicKeyOpenSsh.startsWith("ssh-ed25519 "))
     }
 
-    @Test
-    fun generatedKeyCanBePassphraseProtected() {
-        val passphrase = "generated-pass".toCharArray()
-        val generated = service.generate(KeyAlgorithm.ED25519, passphrase)
-        val pem = generated.privateKeyPem.toString(Charsets.US_ASCII)
-        assertTrue("pem=${pem.take(80)}", pem.contains("ENCRYPTED PRIVATE KEY"))
-        assertThrows(PassphraseRequiredException::class.java) {
-            service.importPem(generated.privateKeyPem)
-        }
-        val imported = service.importPem(generated.privateKeyPem, passphrase)
-        assertEquals(generated.fingerprintSha256, imported.fingerprintSha256)
-    }
 
-    @Test
-    fun generatedRsaKeyCanBePassphraseProtected() {
-        val passphrase = "rsa-pass".toCharArray()
-        val generated = service.generate(KeyAlgorithm.RSA_4096, passphrase)
-        assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("ENCRYPTED PRIVATE KEY"))
-        val imported = service.importPem(generated.privateKeyPem, passphrase)
-        assertEquals(KeyAlgorithm.RSA_4096, imported.algorithm)
-        assertEquals(generated.fingerprintSha256, imported.fingerprintSha256)
-    }
 
     @Test
     fun signsAgentDataWithEd25519AndRsaAlgorithms() {
-        val ed = service.generate(KeyAlgorithm.ED25519)
+        val ed = service.importPem(fixture("test_client_ed25519"))
         val edSig = service.sign(ed.privateKeyPem, null, "payload".toByteArray(), 0)!!
-        assertTrue(readSshString(edSig, 0) == "ssh-ed25519")
+        assertEquals("ssh-ed25519", readSshString(edSig, 0))
 
-        val passphrase = "sign-pass".toCharArray()
-        val rsa = service.generate(KeyAlgorithm.RSA_4096, passphrase)
-        val rsaSig = service.sign(rsa.privateKeyPem, passphrase, "payload".toByteArray(), 2)!!
+        val rsa = service.importPem(fixture("test_client_rsa"))
+        val rsaSig = service.sign(rsa.privateKeyPem, null, "payload".toByteArray(), 2)!!
         assertEquals("rsa-sha2-256", readSshString(rsaSig, 0))
         assertTrue(rsaSig.size > 100)
     }
 
     @Test
+    fun stillImportsRsaKeys() {
+        val imported = service.importPem(fixture("test_client_rsa"))
+        assertEquals(KeyAlgorithm.RSA_4096, imported.algorithm)
+        assertTrue(imported.publicKeyOpenSsh.startsWith("ssh-rsa "))
+    }
+
+    private fun fixture(name: String): ByteArray =
+        checkNotNull(javaClass.classLoader?.getResourceAsStream(name)).use { it.readBytes() }
+
+    @Test
     fun generatesP384KeyWithNistp384WireFormat() {
-        val generated = service.generate(KeyAlgorithm.ECDSA_P384)
+        val generated = service.generate()
         assertTrue(generated.publicKeyOpenSsh.startsWith("ecdsa-sha2-nistp384 "))
         assertTrue(generated.fingerprintSha256.startsWith("SHA256:"))
         assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("BEGIN PRIVATE KEY"))
@@ -94,7 +82,7 @@ class KeyServiceTest {
 
     @Test
     fun importsOwnGeneratedP384Pem() {
-        val generated = service.generate(KeyAlgorithm.ECDSA_P384)
+        val generated = service.generate()
         val imported = service.importPem(generated.privateKeyPem)
         assertEquals(KeyAlgorithm.ECDSA_P384, imported.algorithm)
         assertEquals(generated.fingerprintSha256, imported.fingerprintSha256)
@@ -110,7 +98,7 @@ class KeyServiceTest {
 
     @Test
     fun generatedP384KeyCanBePassphraseProtected() {
-        val generated = service.generate(KeyAlgorithm.ECDSA_P384, "p384-pass".toCharArray())
+        val generated = service.generate("p384-pass".toCharArray())
         assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("ENCRYPTED PRIVATE KEY"))
         assertThrows(PassphraseRequiredException::class.java) {
             service.importPem(generated.privateKeyPem)
@@ -119,7 +107,7 @@ class KeyServiceTest {
 
     @Test
     fun signsAgentDataWithP384AndNestsTheCurveName() {
-        val key = service.generate(KeyAlgorithm.ECDSA_P384)
+        val key = service.generate()
         val blob = service.sign(key.privateKeyPem, null, "payload".toByteArray(), 0)!!
         assertEquals("ecdsa-sha2-nistp384", readSshString(blob, 0))
 
@@ -170,16 +158,4 @@ class KeyServiceTest {
         return String(data, offset + 4, length, Charsets.US_ASCII)
     }
 
-    @Test
-    fun generatesEd25519KeyAndRoundTripsPem() {
-        val generated = service.generate(KeyAlgorithm.ED25519)
-        assertTrue(generated.publicKeyOpenSsh.startsWith("ssh-ed25519 "))
-        assertTrue(generated.fingerprintSha256.startsWith("SHA256:"))
-        assertTrue(generated.privateKeyPem.toString(Charsets.US_ASCII).contains("BEGIN PRIVATE KEY"))
-
-        val imported = service.importPem(generated.privateKeyPem)
-        assertEquals(KeyAlgorithm.ED25519, imported.algorithm)
-        assertEquals(generated.publicKeyOpenSsh.substringBefore(" baassh"), imported.publicKeyOpenSsh.substringBefore(" baassh"))
-        assertEquals(generated.fingerprintSha256, imported.fingerprintSha256)
-    }
 }

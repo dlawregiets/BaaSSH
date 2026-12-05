@@ -7,8 +7,6 @@ import org.bouncycastle.crypto.digests.SHA1Digest
 import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.digests.SHA384Digest
 import org.bouncycastle.crypto.digests.SHA512Digest
-import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
-import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
 import org.bouncycastle.crypto.params.ECPrivateKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
@@ -43,7 +41,6 @@ import java.security.SecureRandom
 import java.security.Security
 import java.security.interfaces.ECPublicKey
 import java.security.interfaces.RSAPublicKey
-import java.security.spec.RSAKeyGenParameterSpec
 import java.util.Base64
 
 class PassphraseRequiredException : SecretException("This key needs a passphrase")
@@ -59,11 +56,7 @@ class KeyService {
 
     private val random = SecureRandom()
 
-    fun generate(algorithm: KeyAlgorithm, passphrase: CharArray? = null): KeyMaterial = when (algorithm) {
-        KeyAlgorithm.ED25519 -> generateEd25519(passphrase)
-        KeyAlgorithm.RSA_4096 -> generateRsa(passphrase)
-        KeyAlgorithm.ECDSA_P384 -> generateEcdsa(passphrase)
-    }
+    fun generate(passphrase: CharArray? = null): KeyMaterial = generateEcdsa(passphrase)
 
     fun importPem(pem: ByteArray, passphrase: CharArray? = null): KeyMaterial {
         val text = pem.toString(Charsets.UTF_8)
@@ -221,30 +214,7 @@ class KeyService {
         return KeyPair(public, private)
     }
 
-    private fun generateEd25519(passphrase: CharArray?): KeyMaterial {
-        val generator = Ed25519KeyPairGenerator()
-        generator.init(Ed25519KeyGenerationParameters(random))
-        val pair = generator.generateKeyPair()
-        val public = pair.public as Ed25519PublicKeyParameters
-        val private = pair.private as Ed25519PrivateKeyParameters
-        val wire = OpenSSHPublicKeyUtil.encodePublicKey(public)
-        val publicKey = "ssh-ed25519 " + Base64.getEncoder().encodeToString(wire) + " baassh"
-        val privateInfo = PrivateKeyInfoFactory.createPrivateKeyInfo(private)
-        val pem = toPem(privateInfo, passphrase)
-        return KeyMaterial(
-            algorithm = KeyAlgorithm.ED25519,
-            publicKeyOpenSsh = publicKey,
-            fingerprintSha256 = fingerprint(wire),
-            privateKeyPem = pem,
-        )
-    }
 
-    private fun generateRsa(passphrase: CharArray?): KeyMaterial {
-        val generator = KeyPairGenerator.getInstance("RSA")
-        generator.initialize(RSAKeyGenParameterSpec(4096, RSAKeyGenParameterSpec.F4), random)
-        val pair = generator.generateKeyPair()
-        return material(KeyAlgorithm.RSA_4096, pair, passphrase)
-    }
 
     private fun generateEcdsa(passphrase: CharArray?): KeyMaterial {
         val generator = KeyPairGenerator.getInstance("EC")
