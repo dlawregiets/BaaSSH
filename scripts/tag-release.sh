@@ -129,7 +129,7 @@ else
   git add "$VERSION_FILE"
   git commit -q -m "release: $tag" -- "$VERSION_FILE"
 fi
-git tag "$tag"
+git tag -a "$tag" -m "BaaSSH $tag"
 
 echo "tagged $tag"
 echo "publish with: git push && git push --follow-tags"
