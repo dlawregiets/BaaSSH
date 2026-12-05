@@ -5,6 +5,7 @@ import com.dlawregiets.baassh.core.model.KeyMaterial
 import org.bouncycastle.crypto.params.AsymmetricKeyParameter
 import org.bouncycastle.crypto.digests.SHA1Digest
 import org.bouncycastle.crypto.digests.SHA256Digest
+import org.bouncycastle.crypto.digests.SHA384Digest
 import org.bouncycastle.crypto.digests.SHA512Digest
 import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator
 import org.bouncycastle.crypto.params.Ed25519KeyGenerationParameters
@@ -12,7 +13,9 @@ import org.bouncycastle.crypto.params.ECPrivateKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters
 import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
 import org.bouncycastle.crypto.params.RSAPrivateCrtKeyParameters
+import org.bouncycastle.crypto.signers.ECDSASigner
 import org.bouncycastle.crypto.signers.Ed25519Signer
+import org.bouncycastle.crypto.signers.HMacDSAKCalculator
 import org.bouncycastle.crypto.signers.RSADigestSigner
 import org.bouncycastle.crypto.util.OpenSSHPrivateKeyUtil
 import org.bouncycastle.crypto.util.OpenSSHPublicKeyUtil
@@ -127,6 +130,21 @@ class KeyService {
                 signer.init(true, parameter)
                 signer.update(data, 0, data.size)
                 name to signer.generateSignature()
+            }
+            is ECPrivateKeyParameters -> {
+                // BC 1.8x takes the digest, not the message; SSH signs SHA-384 over the agent data.
+                val digest = SHA384Digest()
+                digest.update(data, 0, data.size)
+                val hash = ByteArray(digest.digestSize)
+                digest.doFinal(hash, 0)
+                val signer = ECDSASigner(HMacDSAKCalculator(SHA384Digest()))
+                signer.init(true, parameter)
+                val signature = signer.generateSignature(hash)
+                ECDSA_NAME to (
+                    writeString(ECDSA_NAME) +
+                        mpint(signature[0].toByteArray()) +
+                        mpint(signature[1].toByteArray())
+                    )
             }
             else -> return null
         }

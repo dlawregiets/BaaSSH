@@ -117,6 +117,51 @@ class KeyServiceTest {
         }
     }
 
+    @Test
+    fun signsAgentDataWithP384AndNestsTheCurveName() {
+        val key = service.generate(KeyAlgorithm.ECDSA_P384)
+        val blob = service.sign(key.privateKeyPem, null, "payload".toByteArray(), 0)!!
+        assertEquals("ecdsa-sha2-nistp384", readSshString(blob, 0))
+
+        val inner = readSshBytes(blob, 4 + "ecdsa-sha2-nistp384".length)
+        assertEquals("ecdsa-sha2-nistp384", readSshString(inner, 0))
+        assertTrue("blob too short: ${blob.size}", blob.size > 90)
+
+        // The r/s inside the blob must verify over SHA-384(payload) with the key's own public point.
+        val curveOffset = 4 + "ecdsa-sha2-nistp384".length
+        val (r, afterR) = readSshInteger(inner, curveOffset)
+        val (s, _) = readSshInteger(inner, afterR)
+        val wire = java.util.Base64.getDecoder().decode(key.publicKeyOpenSsh.split(' ')[1])
+        val pointOffset = 4 + 19 + 4 + 8 + 4
+        val point = wire.copyOfRange(pointOffset, wire.size)
+        val x9 = org.bouncycastle.asn1.x9.ECNamedCurveTable.getByName("secp384r1")
+        val domain = org.bouncycastle.crypto.params.ECDomainParameters(x9.curve, x9.g, x9.n, x9.h)
+        val verifier = org.bouncycastle.crypto.signers.ECDSASigner()
+        verifier.init(false, org.bouncycastle.crypto.params.ECPublicKeyParameters(x9.curve.decodePoint(point), domain))
+        val hash = org.bouncycastle.crypto.digests.SHA384Digest().let { d ->
+            d.update("payload".toByteArray(), 0, 7)
+            ByteArray(d.digestSize).also { d.doFinal(it, 0) }
+        }
+        assertTrue("signature does not verify", verifier.verifySignature(hash, r, s))
+    }
+
+    private fun readSshInteger(data: ByteArray, offset: Int): Pair<java.math.BigInteger, Int> {
+        val length = ((data[offset].toInt() and 0xff) shl 24) or
+            ((data[offset + 1].toInt() and 0xff) shl 16) or
+            ((data[offset + 2].toInt() and 0xff) shl 8) or
+            (data[offset + 3].toInt() and 0xff)
+        return java.math.BigInteger(data.copyOfRange(offset + 4, offset + 4 + length)) to
+            (offset + 4 + length)
+    }
+
+    private fun readSshBytes(data: ByteArray, offset: Int): ByteArray {
+        val length = ((data[offset].toInt() and 0xff) shl 24) or
+            ((data[offset + 1].toInt() and 0xff) shl 16) or
+            ((data[offset + 2].toInt() and 0xff) shl 8) or
+            (data[offset + 3].toInt() and 0xff)
+        return data.copyOfRange(offset + 4, offset + 4 + length)
+    }
+
     private fun readSshString(data: ByteArray, offset: Int): String {
         val length = ((data[offset].toInt() and 0xff) shl 24) or
             ((data[offset + 1].toInt() and 0xff) shl 16) or
