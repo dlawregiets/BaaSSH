@@ -148,6 +148,8 @@ fun BaasshApp(container: AppContainer) {
                     sessionPreferences = container.sessionPreferences,
                     versionName = BuildConfig.VERSION_NAME,
                     onOpenShortcuts = { showShortcuts = true },
+                    // The dev build has another application id and signing key, so it cannot be updated this way.
+                    update = if (BuildConfig.DEBUG) null else container.updateController,
                 )
             }
         }

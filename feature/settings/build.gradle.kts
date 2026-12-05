@@ -42,6 +42,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:security"))
     implementation(project(":core:terminal"))
+    implementation(project(":core:update"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)

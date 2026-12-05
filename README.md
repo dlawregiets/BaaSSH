@@ -136,6 +136,12 @@ Push a tag that matches `versionName` (for example `v0.6.14`). The Release
 workflow builds the native toolchains, signs the APK, and opens a draft GitHub
 release with the APK attached.
 
+Release builds update themselves from those releases: Settings → About → Updates
+checks GitHub, downloads the APK, verifies the SHA-256 that GitHub reports for
+the asset, and hands it to the system installer. A digest mismatch refuses the
+install. Debug builds do not offer this, because they have another application
+id and signing key.
+
 Add these repository secrets before the first release:
 
 - `KEYSTORE_BASE64` — base64-encoded PKCS#12 keystore

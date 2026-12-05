@@ -58,6 +58,8 @@ import com.dlawregiets.baassh.core.terminal.AppearanceRepository
 import com.dlawregiets.baassh.core.terminal.SessionPreferences
 import com.dlawregiets.baassh.core.terminal.TerminalFont
 import com.dlawregiets.baassh.core.terminal.TerminalTheme
+import com.dlawregiets.baassh.core.update.UpdateController
+import com.dlawregiets.baassh.core.update.UpdateState
 import kotlinx.coroutines.launch
 
 @Composable
@@ -67,6 +69,7 @@ fun SettingsScreen(
     sessionPreferences: SessionPreferences,
     versionName: String,
     onOpenShortcuts: () -> Unit,
+    update: UpdateController? = null,
 ) {
     var showThemes by remember { mutableStateOf(false) }
     if (showThemes) {
@@ -95,6 +98,7 @@ fun SettingsScreen(
     val enabled by appLock.enabled.collectAsState()
     val current by appearance.appearance.collectAsState()
     val agentForwarding by sessionPreferences.agentForwarding.collectAsState()
+    val updateState = if (update != null) update.state.collectAsState().value else UpdateState.Idle
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -310,6 +314,41 @@ fun SettingsScreen(
                 }
                 Text("View", color = BaasshColors.Cyan, style = MaterialTheme.typography.labelLarge)
             }
+            if (update != null) {
+                Spacer(Modifier.height(12.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Updates", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            updateSubtitle(updateState, versionName),
+                            color = BaasshColors.Muted,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    updateAction(updateState)?.let { action ->
+                        Text(
+                            action,
+                            color = BaasshColors.Cyan,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.clickable {
+                                when (updateState) {
+                                    UpdateState.NeedsPermission -> update.openInstallPermissionSettings()
+                                    is UpdateState.Available -> update.install()
+                                    else -> update.check()
+                                }
+                            },
+                        )
+                    }
+                }
+                if (updateState is UpdateState.Available || updateState is UpdateState.Downloading) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Installing closes open sessions.",
+                        color = BaasshColors.Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -318,6 +357,24 @@ fun SettingsScreen(
         }
         Spacer(Modifier.height(32.dp))
     }
+}
+
+private fun updateSubtitle(state: UpdateState, versionName: String): String = when (state) {
+    UpdateState.Idle -> "Check for a newer release"
+    UpdateState.Checking -> "Checking…"
+    UpdateState.UpToDate -> "Up to date"
+    is UpdateState.Available -> "Version ${state.versionName} is available"
+    UpdateState.NeedsPermission -> "Allow installs to update"
+    is UpdateState.Downloading -> "Downloading ${state.percent}%"
+    UpdateState.Installing -> "Installing…"
+    is UpdateState.Failed -> state.message
+}
+
+private fun updateAction(state: UpdateState): String? = when (state) {
+    UpdateState.Idle, UpdateState.UpToDate, is UpdateState.Failed -> "Check"
+    is UpdateState.Available -> "Install"
+    UpdateState.NeedsPermission -> "Allow"
+    UpdateState.Checking, is UpdateState.Downloading, UpdateState.Installing -> null
 }
 
 @OptIn(ExperimentalLayoutApi::class)
