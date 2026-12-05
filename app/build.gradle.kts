@@ -113,6 +113,7 @@ dependencies {
     implementation(project(":core:session"))
     implementation(project(":core:security"))
     implementation(project(":core:data"))
+    implementation(project(":core:update"))
     implementation(project(":feature:hosts"))
     implementation(project(":feature:keys"))
     implementation(project(":feature:terminal"))
