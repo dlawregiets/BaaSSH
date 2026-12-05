@@ -20,12 +20,18 @@ android {
         }
     }
 
+    val appVersion = providers.gradleProperty("appVersion").get()
+    val versionParts = appVersion.split('.')
+    require(versionParts.size == 3) { "appVersion must be MAJOR.MINOR.PATCH, got '$appVersion'" }
+    val (versionMajor, versionMinor, versionPatch) = versionParts.map(String::toInt)
+
     defaultConfig {
         applicationId = "com.dlawregiets.baassh"
         minSdk = 28
         targetSdk = 36
-        versionCode = 45
-        versionName = "0.6.45"
+        // versionCode only ever increases: 0.7.0 -> 7000. Holds while minor and patch stay below 1000.
+        versionCode = versionMajor * 1_000_000 + versionMinor * 1_000 + versionPatch
+        versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
