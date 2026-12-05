@@ -81,6 +81,20 @@ class KeyServiceTest {
     }
 
     @Test
+    fun importsSec1P384KeyWithEmbeddedPublicKey() {
+        val imported = service.importPem(fixture("test_client_ecdsa384_sec1"))
+        assertEquals(KeyAlgorithm.ECDSA_P384, imported.algorithm)
+        assertTrue(imported.publicKeyOpenSsh.startsWith("ecdsa-sha2-nistp384 "))
+    }
+
+    @Test
+    fun importsSec1P384KeyWithoutPublicKey() {
+        val imported = service.importPem(fixture("test_client_ecdsa384_sec1_nopub"))
+        assertEquals(KeyAlgorithm.ECDSA_P384, imported.algorithm)
+        assertTrue(imported.publicKeyOpenSsh.startsWith("ecdsa-sha2-nistp384 "))
+    }
+
+    @Test
     fun importsOwnGeneratedP384Pem() {
         val generated = service.generate()
         val imported = service.importPem(generated.privateKeyPem)
