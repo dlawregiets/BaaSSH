@@ -12,12 +12,27 @@ import org.junit.Test
  */
 class ConsumerRulesTest {
     private val callbackName = "com.dlawregiets.baassh.core.transport.NativeSsh\$AgentChannelCallback"
+    private val signerName = "com.dlawregiets.baassh.core.transport.SshSigner"
 
     @Test
     fun keepRuleNamesTheNativeAgentCallback() {
         val rules = File("consumer-rules.pro").readText()
         assertTrue("consumer-rules.pro must keep $callbackName", rules.contains(callbackName))
         assertTrue("consumer-rules.pro must keep onAgentChannel(long)", rules.contains("void onAgentChannel(long);"))
+    }
+
+    @Test
+    fun keepRuleNamesTheNativeSigner() {
+        val rules = File("consumer-rules.pro").readText()
+        assertTrue("consumer-rules.pro must keep $signerName", rules.contains(signerName))
+        assertTrue("consumer-rules.pro must keep sign(byte[])", rules.contains("byte[] sign(byte[]);"))
+    }
+
+    @Test
+    fun nativeSignerKeepsTheNameAndSignatureJniLooksUp() {
+        val type = Class.forName(signerName, false, javaClass.classLoader)
+        assertNotNull(type.getMethod("sign", ByteArray::class.java))
+        assertTrue(type.getMethod("sign", ByteArray::class.java).returnType == ByteArray::class.java)
     }
 
     @Test

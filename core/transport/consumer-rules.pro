@@ -6,3 +6,9 @@
 -keep class * implements com.dlawregiets.baassh.core.transport.NativeSsh$AgentChannelCallback {
     void onAgentChannel(long);
 }
+
+# Same for the Keystore signer (ssh_jni.c sign_with_java): GetMethodID(cls, "sign", "([B)[B").
+-keep interface com.dlawregiets.baassh.core.transport.SshSigner { *; }
+-keep class * implements com.dlawregiets.baassh.core.transport.SshSigner {
+    byte[] sign(byte[]);
+}

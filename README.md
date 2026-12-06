@@ -42,7 +42,7 @@ License: Apache-2.0. See `LICENSE` and `NOTICE`.
   multiple tabs, and a foreground service that keeps sessions alive.
 - SSH agent forwarding backed by saved app keys, with a biometric unlock for
   each signature.
-- Keys and passphrases wrapped by the Android Keystore; hosts, keys, and
+- Generated SSH keys live inside the Android Keystore and never leave it; imported keys and passphrases are wrapped by the Keystore; hosts, keys, and
   shortcuts stored in SQLCipher.
 - Optional biometric app lock.
 - Color themes, configurable font and size, scrollback, mouse and focus

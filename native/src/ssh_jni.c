@@ -358,6 +358,100 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPublicKey(
   }
 }
 
+/* Context for libssh2's sign callback. libssh2 invokes the callback from inside
+ * libssh2_userauth_publickey on the thread that made the JNI call, so env stays valid. */
+typedef struct {
+  JNIEnv *env;
+  jobject signer;
+  jmethodID sign;
+} SignContext;
+
+/* Asks the Java signer (NativeSsh.SshSigner) to sign `data`. The Java side returns the SSH
+ * signature blob (for ecdsa: mpint r || mpint s); libssh2 wraps it with the algorithm
+ * name itself. libssh2 releases *sig with LIBSSH2_FREE, which is free() because the
+ * session is created with default allocators (libssh2_session_init_ex(NULL, ...)). */
+static int sign_with_java(LIBSSH2_SESSION *session, unsigned char **sig, size_t *sig_len,
+                          const unsigned char *data, size_t data_len, void **abstract) {
+  (void)session;
+  SignContext *ctx = abstract ? (SignContext *)*abstract : NULL;
+  if (!ctx || !ctx->env || !sig || !sig_len || data_len > (size_t)INT32_MAX) return -1;
+  JNIEnv *env = ctx->env;
+  jbyteArray input = (*env)->NewByteArray(env, (jsize)data_len);
+  if (!input) return -1;
+  (*env)->SetByteArrayRegion(env, input, 0, (jsize)data_len, (const jbyte *)data);
+  jbyteArray output = (jbyteArray)(*env)->CallObjectMethod(env, ctx->signer, ctx->sign, input);
+  (*env)->DeleteLocalRef(env, input);
+  if ((*env)->ExceptionCheck(env)) {
+    LOGE("signer raised an exception");
+    (*env)->ExceptionDescribe(env);
+    (*env)->ExceptionClear(env);
+    return -1;
+  }
+  if (!output) return -1;
+  jsize n = (*env)->GetArrayLength(env, output);
+  unsigned char *buf = n > 0 ? (unsigned char *)malloc((size_t)n) : NULL;
+  if (!buf) {
+    (*env)->DeleteLocalRef(env, output);
+    return -1;
+  }
+  (*env)->GetByteArrayRegion(env, output, 0, n, (jbyte *)buf);
+  (*env)->DeleteLocalRef(env, output);
+  *sig = buf;
+  *sig_len = (size_t)n;
+  return 0;
+}
+
+/* Public-key auth where the private key never enters this process: the signature comes
+ * from the Java signer (the Android Keystore). public_key is the SSH wire-format blob. */
+JNIEXPORT jint JNICALL
+Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPublicKeySigner(
+    JNIEnv *env, jobject thiz, jlong handle, jstring user, jbyteArray public_key,
+    jobject signer) {
+  (void)thiz;
+  SshHandle *h = (SshHandle *)(intptr_t)handle;
+  if (!h || !h->session || !user || !public_key || !signer) return -1;
+  const char *user_c = (*env)->GetStringUTFChars(env, user, NULL);
+  if (!user_c) return -1;
+  jsize pub_len = (*env)->GetArrayLength(env, public_key);
+  jbyte *pub = (*env)->GetByteArrayElements(env, public_key, NULL);
+  jclass cls = (*env)->GetObjectClass(env, signer);
+  jmethodID mid = cls ? (*env)->GetMethodID(env, cls, "sign", "([B)[B") : NULL;
+  if (!pub || !mid) {
+    LOGE("authPublicKeySigner: bad key blob or signer without sign([B)[B");
+    if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+    if (pub) (*env)->ReleaseByteArrayElements(env, public_key, pub, JNI_ABORT);
+    if (cls) (*env)->DeleteLocalRef(env, cls);
+    (*env)->ReleaseStringUTFChars(env, user, user_c);
+    return -1;
+  }
+
+  SignContext ctx = {env, signer, mid};
+  void *abstract = &ctx;
+  long started = now_ms();
+  int warned = 0;
+  int rc;
+  for (;;) {
+    rc = libssh2_userauth_publickey(h->session, user_c, (const unsigned char *)pub,
+                                    (size_t)pub_len, sign_with_java, &abstract);
+    if (rc == LIBSSH2_ERROR_EAGAIN) {
+      wait_or_report(h, started, &warned, "userauth_publickey(signer)");
+      continue;
+    }
+    break;
+  }
+  if (rc != 0) {
+    char *errmsg = NULL;
+    int errlen = 0;
+    int errcode = libssh2_session_last_error(h->session, &errmsg, &errlen, 0);
+    LOGE("userauth_publickey(signer) rc=%d errno=%d msg=%s", rc, errcode,
+         errmsg ? errmsg : "(none)");
+  }
+  (*env)->ReleaseByteArrayElements(env, public_key, pub, JNI_ABORT);
+  (*env)->DeleteLocalRef(env, cls);
+  (*env)->ReleaseStringUTFChars(env, user, user_c);
+  return rc == 0 ? 0 : -1;
+}
+
 JNIEXPORT jint JNICALL
 Java_com_dlawregiets_baassh_core_transport_NativeSsh_openShell(
     JNIEnv *env, jobject thiz, jlong handle, jint cols, jint rows, jint px_width, jint px_height,

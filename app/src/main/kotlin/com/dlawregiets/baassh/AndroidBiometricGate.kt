@@ -9,6 +9,7 @@ import com.dlawregiets.baassh.core.security.BiometricRequest
 import com.dlawregiets.baassh.core.security.BiometricResult
 import com.dlawregiets.baassh.core.security.deviceCredentialAuthenticators
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.security.Signature
 import javax.crypto.Cipher
 import kotlin.coroutines.resume
 
@@ -17,7 +18,13 @@ class AndroidBiometricGate : BiometricGate {
     @Volatile
     var activity: FragmentActivity? = null
 
-    override suspend fun authenticate(request: BiometricRequest, cipher: Cipher?): BiometricResult {
+    override suspend fun authenticate(request: BiometricRequest, cipher: Cipher?): BiometricResult =
+        prompt(request, cipher?.let { BiometricPrompt.CryptoObject(it) })
+
+    override suspend fun authenticateSignature(request: BiometricRequest, signature: Signature): BiometricResult =
+        prompt(request, BiometricPrompt.CryptoObject(signature))
+
+    private suspend fun prompt(request: BiometricRequest, crypto: BiometricPrompt.CryptoObject?): BiometricResult {
         val host = activity ?: return BiometricResult.Unavailable("Open BaaSSH to authenticate")
         val manager = BiometricManager.from(host)
         val allowed = if (request.allowDeviceCredential) {
@@ -30,7 +37,7 @@ class AndroidBiometricGate : BiometricGate {
             return BiometricResult.Unavailable(reasonFor(status))
         }
         return suspendCancellableCoroutine { continuation ->
-            val prompt = BiometricPrompt(
+            val biometricPrompt = BiometricPrompt(
                 host,
                 ContextCompat.getMainExecutor(host),
                 object : BiometricPrompt.AuthenticationCallback() {
@@ -69,12 +76,12 @@ class AndroidBiometricGate : BiometricGate {
                 infoBuilder.setNegativeButtonText(request.negativeButton)
             }
             val info = infoBuilder.build()
-            if (cipher != null) {
-                prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+            if (crypto != null) {
+                biometricPrompt.authenticate(info, crypto)
             } else {
-                prompt.authenticate(info)
+                biometricPrompt.authenticate(info)
             }
-            continuation.invokeOnCancellation { prompt.cancelAuthentication() }
+            continuation.invokeOnCancellation { biometricPrompt.cancelAuthentication() }
         }
     }
 

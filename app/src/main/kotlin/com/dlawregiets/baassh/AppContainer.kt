@@ -9,6 +9,7 @@ import com.dlawregiets.baassh.core.data.RoomKnownHostRepository
 import com.dlawregiets.baassh.core.data.RoomKeyRepository
 import com.dlawregiets.baassh.core.data.RoomShortcutRepository
 import com.dlawregiets.baassh.core.data.ShortcutRepository
+import com.dlawregiets.baassh.core.security.KeystoreEcKeys
 import com.dlawregiets.baassh.core.security.KeystoreSecretStore
 import com.dlawregiets.baassh.core.security.SecretStore
 import com.dlawregiets.baassh.core.update.UpdateController
@@ -16,7 +17,7 @@ import com.dlawregiets.baassh.feature.terminal.TerminalController
 
 class AppContainer(
     context: Context,
-    biometricGate: com.dlawregiets.baassh.core.security.BiometricGate,
+    private val biometricGate: com.dlawregiets.baassh.core.security.BiometricGate,
 ) {
     init {
         SessionService.onDisconnectAll = { terminalController.disconnectAll() }
@@ -27,7 +28,13 @@ class AppContainer(
     val secretStore: SecretStore = KeystoreSecretStore(context.applicationContext, biometricGate)
     private val database by lazy { DatabaseFactory.create(context.applicationContext, secretStore) }
     val hostRepository: HostRepository by lazy { RoomHostRepository(database.hostDao()) }
-    val keyRepository: KeyRepository by lazy { RoomKeyRepository(database.keyDao(), secretStore) }
+    val keyRepository: KeyRepository by lazy {
+        RoomKeyRepository(
+            database.keyDao(),
+            secretStore,
+            hardwareKeys = KeystoreEcKeys(biometricGate),
+        )
+    }
     val knownHostRepository: com.dlawregiets.baassh.core.data.KnownHostRepository by lazy {
         RoomKnownHostRepository(database.knownHostDao())
     }
