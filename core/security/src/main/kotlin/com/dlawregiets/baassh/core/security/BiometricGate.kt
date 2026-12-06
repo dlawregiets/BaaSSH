@@ -1,5 +1,6 @@
 package com.dlawregiets.baassh.core.security
 
+import java.security.Signature
 import javax.crypto.Cipher
 
 data class BiometricRequest(
@@ -21,4 +22,11 @@ sealed interface BiometricResult {
 /** Activity-scoped in the app; fakeable in tests. */
 interface BiometricGate {
     suspend fun authenticate(request: BiometricRequest, cipher: Cipher? = null): BiometricResult
+
+    /**
+     * Authorizes a per-use Keystore signing operation: [signature] must already be in sign
+     * mode. Gates that cannot do this keep the default, so existing fakes still compile.
+     */
+    suspend fun authenticateSignature(request: BiometricRequest, signature: Signature): BiometricResult =
+        BiometricResult.Unavailable("Signature authentication is not supported")
 }

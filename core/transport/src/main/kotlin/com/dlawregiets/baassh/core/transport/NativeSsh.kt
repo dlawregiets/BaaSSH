@@ -2,6 +2,16 @@ package com.dlawregiets.baassh.core.transport
 
 import java.nio.charset.StandardCharsets
 
+/**
+ * Signs SSH userauth data on behalf of a key the process never holds (the Android Keystore).
+ * Returns the SSH signature blob, or null if signing failed. Called from native code on the
+ * thread that runs [SshSession.authPublicKeySigner], so it may block briefly but must not
+ * wait for UI: authorize the operation before authenticating.
+ */
+fun interface SshSigner {
+    fun sign(data: ByteArray): ByteArray?
+}
+
 internal object NativeSsh {
     fun interface AgentChannelCallback {
         fun onAgentChannel(channel: Long)
@@ -16,6 +26,7 @@ internal object NativeSsh {
     external fun hostKey(handle: Long): String?
     external fun authPassword(handle: Long, user: String, password: ByteArray): Int
     external fun authPublicKey(handle: Long, user: String, privateKey: ByteArray, passphrase: String?): Int
+    external fun authPublicKeySigner(handle: Long, user: String, publicKey: ByteArray, signer: SshSigner): Int
     external fun openShell(
         handle: Long,
         cols: Int,
@@ -77,6 +88,15 @@ class SshSession : AutoCloseable {
     fun authPublicKey(user: String, privateKey: ByteArray, passphrase: String? = null): Boolean {
         if (handle == 0L) return false
         return NativeSsh.authPublicKey(handle, user, privateKey, passphrase) == 0
+    }
+
+    /**
+     * Public-key auth without a private key in this process: [publicKeyBlob] is the SSH
+     * wire-format public key and [signer] produces the signature when the server asks.
+     */
+    fun authPublicKeySigner(user: String, publicKeyBlob: ByteArray, signer: SshSigner): Boolean {
+        if (handle == 0L) return false
+        return NativeSsh.authPublicKeySigner(handle, user, publicKeyBlob, signer) == 0
     }
 
     fun openShell(

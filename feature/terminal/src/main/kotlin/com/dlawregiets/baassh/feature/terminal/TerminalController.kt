@@ -346,6 +346,14 @@ class TerminalController(
                         android.util.Log.w("BaasshAgent", "sign request for an unknown key")
                         return SshAgentProtocol.failureMessage()
                     }
+                    val hardware = withContext(Dispatchers.Main) {
+                        keyRepository.hardwareSigner(key.id, "Agent sign with ${key.name}")
+                    }
+                    if (hardware != null) {
+                        // Keystore key: the signature is made inside the Keystore. SSH signs
+                        // SHA-384 over the request data for ecdsa-sha2-nistp384.
+                        return SshAgentProtocol.signatureMessage(hardware.signer.signForAgent(request.data))
+                    }
                     val unlocked = withContext(Dispatchers.Main) {
                         keyRepository.privateKey(key.id, "Agent sign with ${key.name}")
                     } ?: run {
@@ -489,36 +497,68 @@ class TerminalController(
                 update("no key", error = "Choose an SSH key for this host.")
                 return
             }
-            val unlocked = try {
-                keyRepository.privateKey(keyId, "Unlock ${host.name}")
+            // Keys generated in the Android Keystore never leave it: authorize a signer
+            // now (this shows the unlock prompt), and let libssh2 ask it to sign later.
+            val hardware = try {
+                keyRepository.hardwareSigner(keyId, "Unlock ${host.name}")
             } catch (e: SecretCancelledException) {
-                // User dismissed the unlock prompt: stop the connection quietly,
-                // do not surface an error banner.
                 s.close()
                 update("offline")
                 return
             } catch (e: Exception) {
-                null
-            }
-            if (unlocked == null) {
                 s.close()
                 update("key unavailable", error = "The selected key could not be unlocked.")
                 return
             }
-            val privateKey = unlocked.privateKey.copy()
-            val passphrase = unlocked.passphrase
-            unlocked.privateKey.close()
-            android.util.Log.i(
-                "BaasshConnect",
-                "unlocked key ${keyId} for ${host.username}@${host.host}, authenticating",
-            )
-            val result = withContext(Dispatchers.IO) {
-                s.authPublicKey(host.username, privateKey, passphrase?.concatToString())
+            if (hardware != null) {
+                android.util.Log.i(
+                    "BaasshConnect",
+                    "authorized keystore key ${keyId} for ${host.username}@${host.host}, authenticating",
+                )
+                val result = withContext(Dispatchers.IO) {
+                    s.authPublicKeySigner(host.username, hardware.publicKeyBlob) { data ->
+                        try {
+                            hardware.signer.signSsh(data)
+                        } catch (e: Exception) {
+                            android.util.Log.w("BaasshConnect", "keystore signing failed", e)
+                            null
+                        }
+                    }
+                }
+                android.util.Log.i("BaasshConnect", "key auth result=$result")
+                result
+            } else {
+                val unlocked = try {
+                    keyRepository.privateKey(keyId, "Unlock ${host.name}")
+                } catch (e: SecretCancelledException) {
+                    // User dismissed the unlock prompt: stop the connection quietly,
+                    // do not surface an error banner.
+                    s.close()
+                    update("offline")
+                    return
+                } catch (e: Exception) {
+                    null
+                }
+                if (unlocked == null) {
+                    s.close()
+                    update("key unavailable", error = "The selected key could not be unlocked.")
+                    return
+                }
+                val privateKey = unlocked.privateKey.copy()
+                val passphrase = unlocked.passphrase
+                unlocked.privateKey.close()
+                android.util.Log.i(
+                    "BaasshConnect",
+                    "unlocked key ${keyId} for ${host.username}@${host.host}, authenticating",
+                )
+                val result = withContext(Dispatchers.IO) {
+                    s.authPublicKey(host.username, privateKey, passphrase?.concatToString())
+                }
+                android.util.Log.i("BaasshConnect", "key auth result=$result")
+                privateKey.fill(0)
+                passphrase?.fill('\u0000')
+                result
             }
-            android.util.Log.i("BaasshConnect", "key auth result=$result")
-            privateKey.fill(0)
-            passphrase?.fill('\u0000')
-            result
         }
         if (!authenticated) {
             s.close()
