@@ -251,6 +251,27 @@ class SilentSessionDeathTest {
         }
     }
 
+    /** A gesture can end with finishComposingText and no commitText. */
+    @Test
+    fun composedWordIsSentOnce() {
+        val received = CopyOnWriteArrayList<ByteArray>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val view = TerminalView(ApplicationProvider.getApplicationContext<Context>())
+            view.inputSink = { bytes -> received += bytes }
+            val connection = view.onCreateInputConnection(EditorInfo())
+
+            connection.setComposingText("ls", 1)
+            connection.finishComposingText()
+
+            // The commit replaces the composed word, so it must not be sent twice.
+            connection.setComposingText("cat", 1)
+            connection.commitText("cat", 1)
+        }
+        assertEquals(2, received.size)
+        assertTrue(received[0].contentEquals("ls".toByteArray()))
+        assertTrue(received[1].contentEquals("cat".toByteArray()))
+    }
+
     private fun fixtureKey(): ByteArray =
         InstrumentationRegistry
             .getInstrumentation()

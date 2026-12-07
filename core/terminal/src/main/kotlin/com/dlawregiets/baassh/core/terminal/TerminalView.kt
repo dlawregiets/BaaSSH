@@ -700,10 +700,32 @@ class TerminalView
             outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or
                 EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             return object : BaseInputConnection(this, true) {
+                // The IME can end a gesture with setComposingText + finishComposingText
+                // and no commitText. Hold the composed word so it is not lost.
+                private var composing: String? = null
+
+                override fun setComposingText(
+                    text: CharSequence?,
+                    newCursorPosition: Int,
+                ): Boolean {
+                    composing = text?.toString()
+                    return true
+                }
+
+                override fun finishComposingText(): Boolean {
+                    val pending = composing
+                    composing = null
+                    if (!pending.isNullOrEmpty()) emitText(pending)
+                    return true
+                }
+
                 override fun commitText(
                     text: CharSequence?,
                     newCursorPosition: Int,
                 ): Boolean {
+                    // The commit replaces anything composed, so drop it instead of
+                    // letting finishComposingText emit the same word later.
+                    composing = null
                     if (text != null) emitText(text.toString())
                     return true
                 }
