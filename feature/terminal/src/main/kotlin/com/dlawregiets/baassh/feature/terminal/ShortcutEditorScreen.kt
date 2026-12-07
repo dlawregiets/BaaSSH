@@ -3,10 +3,11 @@ package com.dlawregiets.baassh.feature.terminal
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -68,10 +68,11 @@ fun ShortcutEditorScreen(
     var draggedId by remember { mutableStateOf<String?>(null) }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp),
     ) {
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -80,7 +81,11 @@ fun ShortcutEditorScreen(
             }
             Column(Modifier.weight(1f)) {
                 Text("Shortcut bar", style = MaterialTheme.typography.headlineMedium, color = BaasshColors.Text)
-                Text("Drag the handle or use the arrows to choose what your thumb reaches first.", color = BaasshColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    "Drag the handle or use the arrows to choose what your thumb reaches first.",
+                    color = BaasshColors.Muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -222,17 +227,17 @@ private fun ShortcutRow(
     onEdit: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 6.dp)
-            .background(if (dragging) BaasshColors.SurfaceHigh else BaasshColors.Surface, RoundedCornerShape(12.dp))
-            .border(
-                if (dragging) 2.dp else 1.dp,
-                if (dragging) BaasshColors.Cyan else BaasshColors.Line,
-                RoundedCornerShape(12.dp),
-            )
-            .clickable(onClick = onEdit)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp)
+                .background(if (dragging) BaasshColors.SurfaceHigh else BaasshColors.Surface, RoundedCornerShape(12.dp))
+                .border(
+                    if (dragging) 2.dp else 1.dp,
+                    if (dragging) BaasshColors.Cyan else BaasshColors.Line,
+                    RoundedCornerShape(12.dp),
+                ).clickable(onClick = onEdit)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DragHandle(
@@ -245,28 +250,50 @@ private fun ShortcutRow(
             Text(shortcut.label, color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
             Text(
                 when {
-                    shortcut.lineBreak -> "Forces the following keys onto a new row"
-                    shortcut.action == ShortcutAction.CTRL -> "Modifier key: one-shot CTRL"
-                    shortcut.action == ShortcutAction.ALT -> "Modifier key: one-shot ALT"
-                    shortcut.action == ShortcutAction.PASTE -> "Pastes the clipboard"
-                    shortcut.action == ShortcutAction.GLIDE ->
+                    shortcut.lineBreak -> {
+                        "Forces the following keys onto a new row"
+                    }
+
+                    shortcut.action == ShortcutAction.CTRL -> {
+                        "Modifier key: one-shot CTRL"
+                    }
+
+                    shortcut.action == ShortcutAction.ALT -> {
+                        "Modifier key: one-shot ALT"
+                    }
+
+                    shortcut.action == ShortcutAction.PASTE -> {
+                        "Pastes the clipboard"
+                    }
+
+                    shortcut.action == ShortcutAction.GLIDE -> {
                         "Toggles glide typing: off keeps the field a password field"
-                    else -> ShortcutKeys.describePayload(shortcut.payload) +
-                        if (shortcut.repeatable) " · repeats while held" else ""
+                    }
+
+                    else -> {
+                        ShortcutKeys.describePayload(shortcut.payload) +
+                            if (shortcut.repeatable) " · repeats while held" else ""
+                    }
                 },
                 color = BaasshColors.Dim,
                 style = MaterialTheme.typography.labelSmall,
             )
         }
-        IconButton(onClick = onUp) { Icon(Icons.Outlined.ArrowUpward, "Move up", tint = BaasshColors.Muted, modifier = Modifier.size(16.dp)) }
-        IconButton(onClick = onDown) { Icon(Icons.Outlined.ArrowDownward, "Move down", tint = BaasshColors.Muted, modifier = Modifier.size(16.dp)) }
+        IconButton(
+            onClick = onUp,
+        ) { Icon(Icons.Outlined.ArrowUpward, "Move up", tint = BaasshColors.Muted, modifier = Modifier.size(16.dp)) }
+        IconButton(
+            onClick = onDown,
+        ) { Icon(Icons.Outlined.ArrowDownward, "Move down", tint = BaasshColors.Muted, modifier = Modifier.size(16.dp)) }
         Switch(
             checked = shortcut.enabled,
             onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(checkedThumbColor = BaasshColors.Cyan, uncheckedThumbColor = BaasshColors.Muted),
             modifier = Modifier.size(36.dp),
         )
-        IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, "Delete shortcut", tint = BaasshColors.Red, modifier = Modifier.size(16.dp)) }
+        IconButton(
+            onClick = onDelete,
+        ) { Icon(Icons.Outlined.Delete, "Delete shortcut", tint = BaasshColors.Red, modifier = Modifier.size(16.dp)) }
     }
 }
 
@@ -274,12 +301,13 @@ private fun ShortcutRow(
 @Composable
 private fun ShortcutPreview(shortcuts: List<Shortcut>) {
     FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-            .background(BaasshColors.Surface, RoundedCornerShape(12.dp))
-            .border(1.dp, BaasshColors.Line, RoundedCornerShape(12.dp))
-            .padding(8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+                .background(BaasshColors.Surface, RoundedCornerShape(12.dp))
+                .border(1.dp, BaasshColors.Line, RoundedCornerShape(12.dp))
+                .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -314,34 +342,35 @@ private fun DragHandle(
         Icons.Outlined.DragHandle,
         contentDescription = "Drag to reorder",
         tint = BaasshColors.Dim,
-        modifier = Modifier
-            .size(24.dp)
-            .pointerInput(Unit) {
-                val threshold = 44.dp.toPx()
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { onDragging(true) },
-                    onDragEnd = {
-                        accumulated = 0f
-                        onDragging(false)
-                    },
-                    onDragCancel = {
-                        accumulated = 0f
-                        onDragging(false)
-                    },
-                    onDrag = { change, drag ->
-                        change.consume()
-                        accumulated += drag.y
-                        while (accumulated <= -threshold) {
-                            accumulated += threshold
-                            onMoveUp()
-                        }
-                        while (accumulated >= threshold) {
-                            accumulated -= threshold
-                            onMoveDown()
-                        }
-                    },
-                )
-            },
+        modifier =
+            Modifier
+                .size(24.dp)
+                .pointerInput(Unit) {
+                    val threshold = 44.dp.toPx()
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { onDragging(true) },
+                        onDragEnd = {
+                            accumulated = 0f
+                            onDragging(false)
+                        },
+                        onDragCancel = {
+                            accumulated = 0f
+                            onDragging(false)
+                        },
+                        onDrag = { change, drag ->
+                            change.consume()
+                            accumulated += drag.y
+                            while (accumulated <= -threshold) {
+                                accumulated += threshold
+                                onMoveUp()
+                            }
+                            while (accumulated >= threshold) {
+                                accumulated -= threshold
+                                onMoveDown()
+                            }
+                        },
+                    )
+                },
     )
 }
 
@@ -357,8 +386,9 @@ private fun ShortcutDialog(
     var keys by remember(initial) { mutableStateOf("") }
     var repeatable by remember(initial) { mutableStateOf(initial?.repeatable ?: false) }
     val parsed = remember(keys) { if (keys.isBlank()) null else ShortcutKeys.parse(keys) }
-    val canSave = label.isNotBlank() &&
-        (if (keys.isBlank()) payload.isNotEmpty() || initial != null else parsed != null)
+    val canSave =
+        label.isNotBlank() &&
+            (if (keys.isBlank()) payload.isNotEmpty() || initial != null else parsed != null)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initial == null) "Add custom key" else "Edit shortcut") },
@@ -382,7 +412,11 @@ private fun ShortcutDialog(
                 )
                 Spacer(Modifier.height(6.dp))
                 if (keys.isBlank()) {
-                    Text("Use the shortcut bar for named keys. Custom actions send text.", color = BaasshColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Use the shortcut bar for named keys. Custom actions send text.",
+                        color = BaasshColors.Muted,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 } else if (parsed != null) {
                     Text(
                         "Sends: ${ShortcutKeys.describePayload(ShortcutKeys.toPayload(parsed))}",
@@ -390,22 +424,31 @@ private fun ShortcutDialog(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 } else {
-                    Text("Can't parse those keys. Try ctrl-a, alt-x, esc, or plain characters.", color = BaasshColors.Red, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Can't parse those keys. Try ctrl-a, alt-x, esc, or plain characters.",
+                        color = BaasshColors.Red,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
                 if (allowRepeat) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Repeat while held", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
-                            Text("Keep sending this key until you let go.", color = BaasshColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Keep sending this key until you let go.",
+                                color = BaasshColors.Muted,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
                         }
                         Switch(
                             checked = repeatable,
                             onCheckedChange = { repeatable = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = BaasshColors.Cyan,
-                                uncheckedThumbColor = BaasshColors.Muted,
-                            ),
+                            colors =
+                                SwitchDefaults.colors(
+                                    checkedThumbColor = BaasshColors.Cyan,
+                                    uncheckedThumbColor = BaasshColors.Muted,
+                                ),
                         )
                     }
                 }
