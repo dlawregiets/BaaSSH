@@ -29,34 +29,55 @@ internal fun ShortcutKey(
     shortcut: Shortcut,
     ctrl: Boolean,
     alt: Boolean,
+    glide: Boolean,
     keyHeight: Dp = 30.dp,
     fontSize: TextUnit = 11.sp,
     onCtrl: () -> Unit,
     onAlt: () -> Unit,
     onPaste: () -> Unit,
+    onGlide: () -> Unit,
     onText: (ByteArray) -> Unit,
 ) {
     when (shortcut.action) {
-        ShortcutAction.CTRL -> BaasshKeycap(
-            text = shortcut.label,
-            active = ctrl,
-            modifier = Modifier.clickable(onClick = onCtrl),
-            height = keyHeight,
-            fontSize = fontSize,
-        )
-        ShortcutAction.ALT -> BaasshKeycap(
-            text = shortcut.label,
-            active = alt,
-            modifier = Modifier.clickable(onClick = onAlt),
-            height = keyHeight,
-            fontSize = fontSize,
-        )
-        ShortcutAction.PASTE -> BaasshKeycap(
-            text = shortcut.label,
-            modifier = Modifier.clickable(onClick = onPaste),
-            height = keyHeight,
-            fontSize = fontSize,
-        )
+        ShortcutAction.CTRL -> {
+            BaasshKeycap(
+                text = shortcut.label,
+                active = ctrl,
+                modifier = Modifier.clickable(onClick = onCtrl),
+                height = keyHeight,
+                fontSize = fontSize,
+            )
+        }
+
+        ShortcutAction.ALT -> {
+            BaasshKeycap(
+                text = shortcut.label,
+                active = alt,
+                modifier = Modifier.clickable(onClick = onAlt),
+                height = keyHeight,
+                fontSize = fontSize,
+            )
+        }
+
+        ShortcutAction.PASTE -> {
+            BaasshKeycap(
+                text = shortcut.label,
+                modifier = Modifier.clickable(onClick = onPaste),
+                height = keyHeight,
+                fontSize = fontSize,
+            )
+        }
+
+        ShortcutAction.GLIDE -> {
+            BaasshKeycap(
+                text = shortcut.label,
+                active = glide,
+                modifier = Modifier.clickable(onClick = onGlide),
+                height = keyHeight,
+                fontSize = fontSize,
+            )
+        }
+
         ShortcutAction.TEXT -> {
             // The held-key gesture and the repeat loop outlive recomposition (a reconnect
             // swaps the terminal view underneath them), so they must call the current
@@ -72,29 +93,29 @@ internal fun ShortcutKey(
                     delay(REPEAT_INTERVAL_MS)
                 }
             }
-            val modifier = if (shortcut.repeatable) {
-                Modifier
-                    .pointerInput(shortcut.id) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false).consume()
-                            pressed = true
-                            try {
+            val modifier =
+                if (shortcut.repeatable) {
+                    Modifier
+                        .pointerInput(shortcut.id) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false).consume()
+                                pressed = true
+                                try {
+                                    send()
+                                    waitForUpOrCancellation()
+                                } finally {
+                                    pressed = false
+                                }
+                            }
+                        }.semantics {
+                            onClick(label = "Send") {
                                 send()
-                                waitForUpOrCancellation()
-                            } finally {
-                                pressed = false
+                                true
                             }
                         }
-                    }
-                    .semantics {
-                        onClick(label = "Send") {
-                            send()
-                            true
-                        }
-                    }
-            } else {
-                Modifier.clickable(onClick = send)
-            }
+                } else {
+                    Modifier.clickable(onClick = send)
+                }
             BaasshKeycap(
                 text = shortcut.label,
                 modifier = modifier,

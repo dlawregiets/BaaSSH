@@ -1,28 +1,33 @@
 package com.dlawregiets.baassh.feature.terminal
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Dns
@@ -36,19 +41,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -59,16 +58,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dlawregiets.baassh.core.data.HostRepository
-import com.dlawregiets.baassh.core.model.HostProfile
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import com.dlawregiets.baassh.core.data.HostRepository
 import com.dlawregiets.baassh.core.data.Shortcut
 import com.dlawregiets.baassh.core.data.ShortcutRepository
-import com.dlawregiets.baassh.core.designsystem.PrivateInputDialog
 import com.dlawregiets.baassh.core.designsystem.BaasshColors
-import com.dlawregiets.baassh.core.designsystem.BaasshMark
 import com.dlawregiets.baassh.core.designsystem.BaasshKeycap
+import com.dlawregiets.baassh.core.designsystem.BaasshMark
 import com.dlawregiets.baassh.core.designsystem.BaasshStatus
+import com.dlawregiets.baassh.core.designsystem.PrivateInputDialog
+import com.dlawregiets.baassh.core.model.HostProfile
 import com.dlawregiets.baassh.core.terminal.AppearanceRepository
 import com.dlawregiets.baassh.core.terminal.SessionPreferences
 import com.dlawregiets.baassh.core.terminal.TerminalEngine
@@ -97,6 +97,7 @@ fun TerminalScreen(
     var showNoHosts by remember { mutableStateOf(false) }
     val appearance by appearanceRepository.appearance.collectAsState()
     val agentForwarding by sessionPreferences.agentForwarding.collectAsState()
+    val glide by controller.glideTyping.collectAsState()
 
     LaunchedEffect(appearance) { controller.applyAppearance(appearance) }
     LaunchedEffect(agentForwarding) { controller.setAgentForwarding(agentForwarding) }
@@ -108,9 +109,10 @@ fun TerminalScreen(
     val clipboard = LocalClipboardManager.current
     val sessionCount = tabs.count { it.state == "connected" }
     val context = LocalContext.current
-    val notificationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) {}
+    val notificationPermission =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) {}
     LaunchedEffect(sessionCount) {
         if (sessionCount > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -145,116 +147,127 @@ fun TerminalScreen(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(BaasshColors.TerminalBackground),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(BaasshColors.TerminalBackground),
     ) {
         Column(Modifier.fillMaxSize()) {
-        TabBar(
-            controller = controller,
-            tabs = tabs,
-            activeId = activeId,
-            onNewTab = {
-                when {
-                    hosts.isEmpty() -> showNoHosts = true
-                    hosts.size == 1 -> controller.connect(hosts.first())
-                    else -> showHostPicker = true
-                }
-            },
-            onOpenMenu = { menuOpen = true },
-        )
-        ConnectionStrip(
-            state = active?.state ?: "idle",
-            hostKey = active?.hostKey,
-            error = active?.error,
-            canReconnect = active?.host != null &&
-                active.state in setOf("saved", "closed", "offline", "auth failed", "shell failed"),
-            onReconnect = { active?.let(controller::reconnect) },
-        )
-        // Wrap the terminal and the selection strip in one Box so the strip can overlay
-        // the terminal instead of changing its measured size. Adding/removing the strip
-        // must not resize the terminal, or it would reflow the grid and clear the
-        // selection the user is still dragging.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            if (active != null) {
-                key(active.id) {
-                    AndroidView(
-                        factory = { active.view },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            } else {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        BaasshMark(92.dp)
-                        Spacer(Modifier.height(8.dp))
-                        Text("No open sessions", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(6.dp))
-                        Text("Connect to a host from the Hosts tab.", color = BaasshColors.Dim, style = MaterialTheme.typography.bodyMedium)
+            TabBar(
+                controller = controller,
+                tabs = tabs,
+                activeId = activeId,
+                onNewTab = {
+                    when {
+                        hosts.isEmpty() -> showNoHosts = true
+                        hosts.size == 1 -> controller.connect(hosts.first())
+                        else -> showHostPicker = true
                     }
-                }
-            }
-            selectedText?.let { text ->
-                Row(
-                    modifier = Modifier
+                },
+                onOpenMenu = { menuOpen = true },
+            )
+            ConnectionStrip(
+                state = active?.state ?: "idle",
+                hostKey = active?.hostKey,
+                error = active?.error,
+                canReconnect =
+                    active?.host != null &&
+                        active.state in setOf("saved", "closed", "offline", "auth failed", "shell failed"),
+                onReconnect = { active?.let(controller::reconnect) },
+            )
+            // Wrap the terminal and the selection strip in one Box so the strip can overlay
+            // the terminal instead of changing its measured size. Adding/removing the strip
+            // must not resize the terminal, or it would reflow the grid and clear the
+            // selection the user is still dragging.
+            Box(
+                modifier =
+                    Modifier
                         .fillMaxWidth()
-                        .align(Alignment.BottomCenter)
-                        .height(34.dp)
-                        .background(BaasshColors.Surface)
-                        .border(1.dp, BaasshColors.Line)
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("${text.length} chars selected", color = BaasshColors.Muted, style = MaterialTheme.typography.labelSmall)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "Copy",
-                        color = BaasshColors.Cyan,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.clickable {
-                            clipboard.setText(AnnotatedString(text))
-                            active?.view?.clearSelection()
-                        },
-                    )
-                    Spacer(Modifier.size(14.dp))
-                    Text(
-                        "Cancel",
-                        color = BaasshColors.Dim,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.clickable { active?.view?.clearSelection() },
-                    )
-                }
-            }
-        }
-        ShortcutBar(
-            shortcuts = shortcuts,
-            ctrl = ctrl,
-            alt = alt,
-            keyHeight = appearance.shortcutKeyHeightDp.dp,
-            fontSize = appearance.shortcutFontSizeSp.sp,
-            onCtrl = {
-                ctrl = !ctrl
-                active?.view?.ctrlLatched = ctrl
-            },
-            onAlt = {
-                alt = !alt
-                active?.view?.altLatched = alt
-            },
-            onPaste = {
-                val text = clipboard.getText()?.text
-                val view = active?.view
-                if (!text.isNullOrEmpty() && view != null) {
-                    if (view.paste(text) == TerminalEngine.PasteResult.REJECTED) {
-                        pendingPaste = text
+                        .weight(1f),
+            ) {
+                if (active != null) {
+                    key(active.id) {
+                        AndroidView(
+                            factory = { active.view },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            BaasshMark(92.dp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("No open sessions", color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "Connect to a host from the Hosts tab.",
+                                color = BaasshColors.Dim,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                 }
-            },
-            onKey = { bytes -> active?.view?.sendShortcut(bytes) },
-        )
+                selectedText?.let { text ->
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomCenter)
+                                .height(34.dp)
+                                .background(BaasshColors.Surface)
+                                .border(1.dp, BaasshColors.Line)
+                                .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("${text.length} chars selected", color = BaasshColors.Muted, style = MaterialTheme.typography.labelSmall)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "Copy",
+                            color = BaasshColors.Cyan,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier =
+                                Modifier.clickable {
+                                    clipboard.setText(AnnotatedString(text))
+                                    active?.view?.clearSelection()
+                                },
+                        )
+                        Spacer(Modifier.size(14.dp))
+                        Text(
+                            "Cancel",
+                            color = BaasshColors.Dim,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.clickable { active?.view?.clearSelection() },
+                        )
+                    }
+                }
+            }
+            ShortcutBar(
+                shortcuts = shortcuts,
+                ctrl = ctrl,
+                alt = alt,
+                glide = glide,
+                keyHeight = appearance.shortcutKeyHeightDp.dp,
+                fontSize = appearance.shortcutFontSizeSp.sp,
+                onCtrl = {
+                    ctrl = !ctrl
+                    active?.view?.ctrlLatched = ctrl
+                },
+                onAlt = {
+                    alt = !alt
+                    active?.view?.altLatched = alt
+                },
+                onPaste = {
+                    val text = clipboard.getText()?.text
+                    val view = active?.view
+                    if (!text.isNullOrEmpty() && view != null) {
+                        if (view.paste(text) == TerminalEngine.PasteResult.REJECTED) {
+                            pendingPaste = text
+                        }
+                    }
+                },
+                onGlide = { controller.setGlideTyping(!glide) },
+                onKey = { bytes -> active?.view?.sendShortcut(bytes) },
+            )
         }
         if (menuOpen) {
             Box(
@@ -334,8 +347,7 @@ fun TerminalScreen(
                                 .clickable {
                                     showHostPicker = false
                                     controller.connect(host)
-                                }
-                                .padding(vertical = 10.dp),
+                                }.padding(vertical = 10.dp),
                         ) {
                             Text(host.name, color = BaasshColors.TextSoft, style = MaterialTheme.typography.titleMedium)
                             Text(
@@ -425,38 +437,39 @@ private fun TabBar(
     onOpenMenu: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .background(BaasshColors.Surface)
-            .border(1.dp, BaasshColors.Line),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .background(BaasshColors.Surface)
+                .border(1.dp, BaasshColors.Line),
         verticalAlignment = Alignment.Bottom,
     ) {
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             tabs.forEach { tab ->
                 val selected = tab.id == activeId
                 Row(
-                    modifier = Modifier
-                        .height(40.dp)
-                        .widthIn(min = 72.dp)
-                        .padding(end = 3.dp)
-                        .background(
-                            if (selected) BaasshColors.Void else BaasshColors.Surface,
-                            RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
-                        )
-                        .border(
-                            1.dp,
-                            if (selected) BaasshColors.Line else BaasshColors.Surface,
-                            RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
-                        )
-                        .clickable { controller.activate(tab.id) }
-                        .padding(horizontal = 12.dp),
+                    modifier =
+                        Modifier
+                            .height(40.dp)
+                            .widthIn(min = 72.dp)
+                            .padding(end = 3.dp)
+                            .background(
+                                if (selected) BaasshColors.Void else BaasshColors.Surface,
+                                RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
+                            ).border(
+                                1.dp,
+                                if (selected) BaasshColors.Line else BaasshColors.Surface,
+                                RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp),
+                            ).clickable { controller.activate(tab.id) }
+                            .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -487,10 +500,11 @@ private fun TabBar(
                 Icons.Outlined.Add,
                 contentDescription = "New terminal tab",
                 tint = BaasshColors.Dim,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clickable(onClick = onNewTab)
-                    .padding(10.dp),
+                modifier =
+                    Modifier
+                        .size(38.dp)
+                        .clickable(onClick = onNewTab)
+                        .padding(10.dp),
             )
         }
         IconButton(
@@ -509,10 +523,11 @@ private fun NavigationMenuItem(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = BaasshColors.Cyan, modifier = Modifier.size(18.dp))
@@ -530,11 +545,12 @@ private fun ConnectionStrip(
     onReconnect: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(23.dp)
-            .background(BaasshColors.Void)
-            .padding(horizontal = 12.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(23.dp)
+                .background(BaasshColors.Void)
+                .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BaasshStatus(state, if (state == "connected") BaasshColors.Lime else BaasshColors.Amber)
@@ -565,18 +581,21 @@ private fun ShortcutBar(
     shortcuts: List<Shortcut>,
     ctrl: Boolean,
     alt: Boolean,
+    glide: Boolean,
     keyHeight: Dp,
     fontSize: TextUnit,
     onCtrl: () -> Unit,
     onAlt: () -> Unit,
     onPaste: () -> Unit,
+    onGlide: () -> Unit,
     onKey: (ByteArray) -> Unit,
 ) {
     FlowRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(BaasshColors.Surface)
-            .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(BaasshColors.Surface)
+                .padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -588,11 +607,13 @@ private fun ShortcutBar(
                     shortcut = shortcut,
                     ctrl = ctrl,
                     alt = alt,
+                    glide = glide,
                     keyHeight = keyHeight,
                     fontSize = fontSize,
                     onCtrl = onCtrl,
                     onAlt = onAlt,
                     onPaste = onPaste,
+                    onGlide = onGlide,
                     onText = onKey,
                 )
             }
