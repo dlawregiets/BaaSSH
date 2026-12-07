@@ -278,12 +278,19 @@ class SilentSessionDeathTest {
             connection.setSelection(1, 1)
             connection.deleteSurroundingText(1, 0)
             connection.finishComposingText()
+
+            // More backspaces than composed characters: the whole composition goes and
+            // only the excess reaches the shell, as one DEL.
+            connection.setComposingText("ab", 1)
+            connection.deleteSurroundingText(3, 0)
+            connection.finishComposingText()
         }
-        assertEquals(4, received.size)
+        assertEquals(5, received.size)
         assertTrue(received[0].contentEquals("ls".toByteArray()))
         assertTrue(received[1].contentEquals("cat".toByteArray()))
         assertTrue(received[2].contentEquals("do".toByteArray()))
         assertTrue(received[3].contentEquals("bc".toByteArray()))
+        assertTrue(received[4].contentEquals(byteArrayOf(0x7f)))
     }
 
     /** With no composition left, a backspace is a real delete for the shell. */
