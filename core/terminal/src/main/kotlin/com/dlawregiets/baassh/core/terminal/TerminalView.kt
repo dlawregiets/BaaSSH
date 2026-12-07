@@ -700,22 +700,14 @@ class TerminalView
             outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or
                 EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             return object : BaseInputConnection(this, true) {
-                // The IME can end a gesture with setComposingText + finishComposingText
-                // and no commitText. Hold the composed word so it is not lost.
-                private var composing: String? = null
-
-                override fun setComposingText(
-                    text: CharSequence?,
-                    newCursorPosition: Int,
-                ): Boolean {
-                    composing = text?.toString()
-                    return true
-                }
-
+                // The inherited editable holds the composing text and its cursor. The IME
+                // can end a gesture with finishComposingText and no commitText, so that
+                // text is sent from here instead of being lost.
                 override fun finishComposingText(): Boolean {
-                    val pending = composing
-                    composing = null
-                    if (!pending.isNullOrEmpty()) emitText(pending)
+                    val editable = getEditable()
+                    val pending = editable?.toString().orEmpty()
+                    editable?.clear()
+                    if (pending.isNotEmpty()) emitText(pending)
                     return true
                 }
 
@@ -723,9 +715,9 @@ class TerminalView
                     text: CharSequence?,
                     newCursorPosition: Int,
                 ): Boolean {
-                    // The commit replaces anything composed, so drop it instead of
-                    // letting finishComposingText emit the same word later.
-                    composing = null
+                    // The commit replaces the composition: drop it first so the same
+                    // word is not sent again by a later finishComposingText.
+                    getEditable()?.clear()
                     if (text != null) emitText(text.toString())
                     return true
                 }
@@ -734,9 +726,18 @@ class TerminalView
                     beforeLength: Int,
                     afterLength: Int,
                 ): Boolean {
-                    scrollToBottom()
-                    onUserInput?.invoke()
-                    repeat(beforeLength) { emitInput("\u007f") }
+                    // A backspace that only shortens the composition deletes text the
+                    // shell never saw, so it must not become a DEL.
+                    val editable = getEditable()
+                    val composed = editable?.length ?: 0
+                    val composedDelete = beforeLength.coerceAtMost(composed)
+                    if (composedDelete > 0) editable?.delete(composed - composedDelete, composed)
+                    val shellDelete = beforeLength - composedDelete
+                    if (shellDelete > 0) {
+                        scrollToBottom()
+                        onUserInput?.invoke()
+                        repeat(shellDelete) { emitInput("\u007f") }
+                    }
                     return true
                 }
 

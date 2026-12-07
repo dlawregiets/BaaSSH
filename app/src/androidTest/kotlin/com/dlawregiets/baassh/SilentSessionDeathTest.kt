@@ -266,10 +266,16 @@ class SilentSessionDeathTest {
             // The commit replaces the composed word, so it must not be sent twice.
             connection.setComposingText("cat", 1)
             connection.commitText("cat", 1)
+
+            // A backspace inside the composition deletes text the shell never saw.
+            connection.setComposingText("dog", 1)
+            connection.deleteSurroundingText(1, 0)
+            connection.commitText("do", 1)
         }
-        assertEquals(2, received.size)
+        assertEquals(3, received.size)
         assertTrue(received[0].contentEquals("ls".toByteArray()))
         assertTrue(received[1].contentEquals("cat".toByteArray()))
+        assertTrue(received[2].contentEquals("do".toByteArray()))
     }
 
     private fun fixtureKey(): ByteArray =
