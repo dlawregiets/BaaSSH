@@ -97,6 +97,7 @@ fun TerminalScreen(
     var showNoHosts by remember { mutableStateOf(false) }
     val appearance by appearanceRepository.appearance.collectAsState()
     val agentForwarding by sessionPreferences.agentForwarding.collectAsState()
+    val glide by controller.glideTyping.collectAsState()
 
     LaunchedEffect(appearance) { controller.applyAppearance(appearance) }
     LaunchedEffect(agentForwarding) { controller.setAgentForwarding(agentForwarding) }
@@ -234,6 +235,7 @@ fun TerminalScreen(
             shortcuts = shortcuts,
             ctrl = ctrl,
             alt = alt,
+            glide = glide,
             keyHeight = appearance.shortcutKeyHeightDp.dp,
             fontSize = appearance.shortcutFontSizeSp.sp,
             onCtrl = {
@@ -253,6 +255,7 @@ fun TerminalScreen(
                     }
                 }
             },
+            onGlide = { controller.setGlideTyping(!glide) },
             onKey = { bytes -> active?.view?.sendShortcut(bytes) },
         )
         }
@@ -565,11 +568,13 @@ private fun ShortcutBar(
     shortcuts: List<Shortcut>,
     ctrl: Boolean,
     alt: Boolean,
+    glide: Boolean,
     keyHeight: Dp,
     fontSize: TextUnit,
     onCtrl: () -> Unit,
     onAlt: () -> Unit,
     onPaste: () -> Unit,
+    onGlide: () -> Unit,
     onKey: (ByteArray) -> Unit,
 ) {
     FlowRow(
@@ -588,11 +593,13 @@ private fun ShortcutBar(
                     shortcut = shortcut,
                     ctrl = ctrl,
                     alt = alt,
+                    glide = glide,
                     keyHeight = keyHeight,
                     fontSize = fontSize,
                     onCtrl = onCtrl,
                     onAlt = onAlt,
                     onPaste = onPaste,
+                    onGlide = onGlide,
                     onText = onKey,
                 )
             }

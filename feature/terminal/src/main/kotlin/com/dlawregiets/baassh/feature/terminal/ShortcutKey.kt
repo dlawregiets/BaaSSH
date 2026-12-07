@@ -29,11 +29,13 @@ internal fun ShortcutKey(
     shortcut: Shortcut,
     ctrl: Boolean,
     alt: Boolean,
+    glide: Boolean,
     keyHeight: Dp = 30.dp,
     fontSize: TextUnit = 11.sp,
     onCtrl: () -> Unit,
     onAlt: () -> Unit,
     onPaste: () -> Unit,
+    onGlide: () -> Unit,
     onText: (ByteArray) -> Unit,
 ) {
     when (shortcut.action) {
@@ -54,6 +56,13 @@ internal fun ShortcutKey(
         ShortcutAction.PASTE -> BaasshKeycap(
             text = shortcut.label,
             modifier = Modifier.clickable(onClick = onPaste),
+            height = keyHeight,
+            fontSize = fontSize,
+        )
+        ShortcutAction.GLIDE -> BaasshKeycap(
+            text = shortcut.label,
+            active = glide,
+            modifier = Modifier.clickable(onClick = onGlide),
             height = keyHeight,
             fontSize = fontSize,
         )

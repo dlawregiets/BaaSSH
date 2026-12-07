@@ -88,6 +88,8 @@ class TerminalController(
     val hostKeyPrompt: StateFlow<HostKeyPrompt?> = _hostKeyPrompt.asStateFlow()
     private val _passwordPrompt = MutableStateFlow<PasswordPrompt?>(null)
     val passwordPrompt: StateFlow<PasswordPrompt?> = _passwordPrompt.asStateFlow()
+    private val _glideTyping = MutableStateFlow(false)
+    val glideTyping: StateFlow<Boolean> = _glideTyping.asStateFlow()
 
     init {
         scope.launch {
@@ -125,6 +127,12 @@ class TerminalController(
         agentForwarding = value
     }
 
+    /** Applies to every tab, including the ones opened later. */
+    fun setGlideTyping(value: Boolean) {
+        _glideTyping.value = value
+        _tabs.value.forEach { it.view.glideTyping = value }
+    }
+
     fun applyAppearance(value: TerminalAppearance) {
         appearance = value
         _tabs.value.forEach { it.view.applyAppearance(value) }
@@ -144,6 +152,7 @@ class TerminalController(
                     error = null,
                     view = TerminalView(appContext).apply {
                         showDemoOnAttach = false
+                        glideTyping = this@TerminalController.glideTyping.value
                         applyAppearance(appearance)
                     },
                     host = tab.host,
@@ -156,6 +165,7 @@ class TerminalController(
         val id = UUID.randomUUID().toString()
         val view = TerminalView(appContext).apply {
             showDemoOnAttach = true
+            glideTyping = this@TerminalController.glideTyping.value
             applyAppearance(appearance)
         }
         _tabs.value = listOf(TerminalTabUi(id, "demo", "native demo", null, null, view))
@@ -387,6 +397,7 @@ class TerminalController(
         val id = UUID.randomUUID().toString()
         val view = TerminalView(appContext).apply {
             showDemoOnAttach = false
+            glideTyping = this@TerminalController.glideTyping.value
             applyAppearance(appearance)
         }
         _tabs.value = _tabs.value + TerminalTabUi(

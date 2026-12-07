@@ -1,6 +1,7 @@
 package com.dlawregiets.baassh
 
 import android.content.Context
+import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.test.core.app.ApplicationProvider
@@ -208,6 +209,27 @@ class SilentSessionDeathTest {
             "typing 'c' after CTRL+shortcut must send 'c', not Ctrl-C",
             received.last().contentEquals("c".toByteArray()),
         )
+    }
+
+    /** Glide typing needs a non-password field, and the toggle must reach the IME. */
+    @Test
+    fun glideTypingSwitchesTheInputType() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val view = TerminalView(ApplicationProvider.getApplicationContext<Context>())
+            val variationMask = InputType.TYPE_MASK_VARIATION
+
+            val password = EditorInfo()
+            view.onCreateInputConnection(password)
+            assertEquals(
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                password.inputType and variationMask,
+            )
+
+            view.glideTyping = true
+            val glide = EditorInfo()
+            view.onCreateInputConnection(glide)
+            assertEquals(0, glide.inputType and variationMask)
+        }
     }
 
     private fun fixtureKey(): ByteArray =

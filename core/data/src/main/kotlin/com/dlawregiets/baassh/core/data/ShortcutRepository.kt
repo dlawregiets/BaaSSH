@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-enum class ShortcutAction { TEXT, CTRL, ALT, PASTE }
+enum class ShortcutAction { TEXT, CTRL, ALT, PASTE, GLIDE }
 
 data class Shortcut(
     val id: String,

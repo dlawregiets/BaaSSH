@@ -109,6 +109,7 @@ fun ShortcutEditorScreen(
                 ShortcutAction.CTRL to "Add CTRL",
                 ShortcutAction.ALT to "Add ALT",
                 ShortcutAction.PASTE to "Add PASTE",
+                ShortcutAction.GLIDE to "Add GLIDE",
             ).forEach { (action, label) ->
                 if (shortcuts.none { it.action == action }) {
                     BaasshButton(
@@ -248,6 +249,8 @@ private fun ShortcutRow(
                     shortcut.action == ShortcutAction.CTRL -> "Modifier key: one-shot CTRL"
                     shortcut.action == ShortcutAction.ALT -> "Modifier key: one-shot ALT"
                     shortcut.action == ShortcutAction.PASTE -> "Pastes the clipboard"
+                    shortcut.action == ShortcutAction.GLIDE ->
+                        "Toggles glide typing: off keeps the field a password field"
                     else -> ShortcutKeys.describePayload(shortcut.payload) +
                         if (shortcut.repeatable) " · repeats while held" else ""
                 },
@@ -288,9 +291,11 @@ private fun ShortcutPreview(shortcuts: List<Shortcut>) {
                     shortcut = shortcut,
                     ctrl = false,
                     alt = false,
+                    glide = false,
                     onCtrl = {},
                     onAlt = {},
                     onPaste = {},
+                    onGlide = {},
                     onText = {},
                 )
             }

@@ -622,11 +622,27 @@ class TerminalView @JvmOverloads constructor(
 
     override fun onCheckIsTextEditor(): Boolean = true
 
+    /**
+     * Opt in to a plain text field so the IME offers glide typing. Off keeps the
+     * password variation, which IMEs refuse to swipe in or learn from.
+     */
+    var glideTyping: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (isAttachedToWindow) {
+                val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                imm?.restartInput(this)
+            }
+        }
+
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
+        // The password variation keeps IMEs from swiping, suggesting or learning.
+        val variation = if (glideTyping) 0 else InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         outAttrs.inputType = InputType.TYPE_CLASS_TEXT or
             InputType.TYPE_TEXT_FLAG_MULTI_LINE or
             InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or
-            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+            variation
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or
             EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         return object : BaseInputConnection(this, true) {
