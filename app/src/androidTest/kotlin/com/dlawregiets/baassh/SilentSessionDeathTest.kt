@@ -271,11 +271,32 @@ class SilentSessionDeathTest {
             connection.setComposingText("dog", 1)
             connection.deleteSurroundingText(1, 0)
             connection.commitText("do", 1)
+
+            // With the cursor inside the composition, the character before the cursor
+            // goes, not the one at the end of the buffer.
+            connection.setComposingText("abc", 1)
+            connection.setSelection(1, 1)
+            connection.deleteSurroundingText(1, 0)
+            connection.finishComposingText()
         }
-        assertEquals(3, received.size)
+        assertEquals(4, received.size)
         assertTrue(received[0].contentEquals("ls".toByteArray()))
         assertTrue(received[1].contentEquals("cat".toByteArray()))
         assertTrue(received[2].contentEquals("do".toByteArray()))
+        assertTrue(received[3].contentEquals("bc".toByteArray()))
+    }
+
+    /** With no composition left, a backspace is a real delete for the shell. */
+    @Test
+    fun backspaceWithoutCompositionReachesTheShell() {
+        val received = CopyOnWriteArrayList<ByteArray>()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val view = TerminalView(ApplicationProvider.getApplicationContext<Context>())
+            view.inputSink = { bytes -> received += bytes }
+            view.onCreateInputConnection(EditorInfo()).deleteSurroundingText(2, 0)
+        }
+        assertEquals(2, received.size)
+        assertTrue(received.all { it.contentEquals(byteArrayOf(0x7f)) })
     }
 
     private fun fixtureKey(): ByteArray =

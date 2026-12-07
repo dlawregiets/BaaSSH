@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.InputType
+import android.text.Selection
 import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -727,11 +728,12 @@ class TerminalView
                     afterLength: Int,
                 ): Boolean {
                     // A backspace that only shortens the composition deletes text the
-                    // shell never saw, so it must not become a DEL.
+                    // shell never saw, so it must not become a DEL. Which characters
+                    // are composing is decided by the cursor, not by the buffer end.
                     val editable = getEditable()
-                    val composed = editable?.length ?: 0
-                    val composedDelete = beforeLength.coerceAtMost(composed)
-                    if (composedDelete > 0) editable?.delete(composed - composedDelete, composed)
+                    val cursor = editable?.let { Selection.getSelectionStart(it) } ?: -1
+                    val composedDelete = beforeLength.coerceAtMost(cursor.coerceAtLeast(0))
+                    if (composedDelete > 0) editable?.delete(cursor - composedDelete, cursor)
                     val shellDelete = beforeLength - composedDelete
                     if (shellDelete > 0) {
                         scrollToBottom()
