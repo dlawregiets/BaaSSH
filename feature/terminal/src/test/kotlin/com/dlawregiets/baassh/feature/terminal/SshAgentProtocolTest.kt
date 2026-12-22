@@ -6,6 +6,7 @@ import java.nio.ByteBuffer
 import java.time.Instant
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SshAgentProtocolTest {
@@ -59,4 +60,30 @@ class SshAgentProtocolTest {
         usedByHostCount = 0,
         createdAt = Instant.EPOCH,
     )
+    @Test
+    fun frameLengthBounds() {
+        assertNull(SshAgentProtocol.frameLength(byteArrayOf(0, 0, 0, 0)))
+        assertEquals(262144, SshAgentProtocol.frameLength(byteArrayOf(0, 4, 0, 0)))
+        assertNull(SshAgentProtocol.frameLength(byteArrayOf(0, 4, 0, 1)))
+        assertNull(SshAgentProtocol.frameLength(byteArrayOf(1)))
+    }
+
+    @Test
+    fun signRequestRejectsOversizedData() {
+        val blob = SshAgentProtocol.blob(keys[0])!!
+        fun request(dataSize: Int): ByteArray =
+            ByteBuffer.allocate(1 + 4 + blob.size + 4 + dataSize + 4)
+                .put(13)
+                .putInt(blob.size).put(blob)
+                .putInt(dataSize).put(ByteArray(dataSize))
+                .putInt(2)
+                .array()
+
+        assertNull(SshAgentProtocol.parseSignRequest(request(SshAgentProtocol.MAX_SIGN_DATA + 1)))
+        assertEquals(
+            SshAgentProtocol.MAX_SIGN_DATA,
+            SshAgentProtocol.parseSignRequest(request(SshAgentProtocol.MAX_SIGN_DATA))!!.data.size,
+        )
+    }
+
 }

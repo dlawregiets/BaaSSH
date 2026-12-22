@@ -32,7 +32,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -334,8 +333,7 @@ class TerminalController(
         try {
             while (true) {
                 val header = readAgentExact(session, channel, 4) ?: break
-                val length = ByteBuffer.wrap(header).int
-                if (length <= 0 || length > 256 * 1024) break
+                val length = SshAgentProtocol.frameLength(header) ?: break
                 val payload = readAgentExact(session, channel, length) ?: break
                 val frame = SshAgentProtocol.frame(agentReply(payload))
                 val written =
