@@ -34,3 +34,6 @@ before sending them.
 This policy covers the Android app, its native layer under `native/`, and the
 test fixtures in this repository. Report third-party dependency issues
 (libssh2, OpenSSL, libghostty-vt) upstream as well when applicable.
+
+Threat model: `doc/security/threat-model.md`. Audit status:
+`doc/security/audit-register.md`.
