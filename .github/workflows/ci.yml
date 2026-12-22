@@ -114,4 +114,4 @@ jobs:
         with:
           scan-args: |-
             --sbom
-            build/reports/baassh-sbom.json
+            build/reports/cyclonedx/bom.json

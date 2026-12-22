@@ -30,6 +30,7 @@ func main() {
 	password := flag.String("password", "baassh-test-password", "test password")
 	shell := flag.String("shell", "/bin/bash", "shell path")
 	controlAddr := flag.String("control-addr", "", "optional control HTTP listen address")
+	legacyOnly := flag.Bool("legacy-only", false, "offer only legacy kex/cipher/mac")
 	flag.Parse()
 
 	if *hostKeyPath == "" {
@@ -75,6 +76,17 @@ func main() {
 			}
 			return false
 		},
+	}
+	if *legacyOnly {
+		server.ServerConfigCallback = func(ssh.Context) *xssh.ServerConfig {
+			return &xssh.ServerConfig{
+				Config: xssh.Config{
+					KeyExchanges: []string{xssh.InsecureKeyExchangeDH14SHA1},
+					Ciphers:      []string{xssh.InsecureCipherAES128CBC},
+					MACs:         []string{xssh.HMACSHA1},
+				},
+			}
+		}
 	}
 	server.AddHostKey(signer)
 	if *controlAddr != "" {

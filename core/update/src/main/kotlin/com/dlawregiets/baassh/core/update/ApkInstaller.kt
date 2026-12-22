@@ -32,7 +32,10 @@ internal class Sha256Accumulator {
 internal fun matchesAsset(update: Update, sha256Hex: String, byteCount: Long): Boolean =
     byteCount == update.sizeBytes && sha256Hex == update.sha256
 
-class ApkInstaller(private val context: Context) {
+class ApkInstaller(
+    private val context: Context,
+    private val expectedSignerSha256: String = ReleaseSigner.EXPECTED_SHA256,
+) {
     fun canInstallPackages(): Boolean = context.packageManager.canRequestPackageInstalls()
 
     fun openInstallPermissionSettings() {
@@ -49,29 +52,8 @@ class ApkInstaller(private val context: Context) {
      */
     suspend fun install(update: Update, onProgress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         if (!canInstallPackages()) throw IOException("Install permission is not granted")
-
-        val apkFile = File(context.cacheDir, "update-${UUID.randomUUID()}.apk")
+        val apkFile = downloadAndVerify(update, onProgress)
         try {
-            val accumulator = Sha256Accumulator()
-            val written = apkFile.outputStream().use { out ->
-                download(update, accumulator, out, onProgress)
-            }
-            if (!matchesAsset(update, accumulator.hex(), written)) {
-                throw IOException("Downloaded APK does not match its digest")
-            }
-            val archive = context.packageManager.getPackageArchiveInfo(
-                apkFile.absolutePath,
-                PackageManager.GET_SIGNING_CERTIFICATES,
-            )
-            val signers = archive?.signingInfo?.apkContentsSigners
-            val certDer = if (signers?.size == 1) signers.single().toByteArray() else null
-            val rejection = DownloadedApkVerifier.verify(
-                update,
-                archive?.longVersionCode ?: -1,
-                certDer,
-            )
-            if (rejection != null) throw IOException(rejection)
-
             val installer = context.packageManager.packageInstaller
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(context.packageName)
@@ -102,6 +84,40 @@ class ApkInstaller(private val context: Context) {
             }
         } finally {
             apkFile.delete()
+        }
+    }
+
+    /**
+     * Downloads and verifies an update, returning the private cache file. Callers must
+     * delete the file. Throws [IOException] before anything is handed to the installer.
+     */
+    suspend fun downloadAndVerify(update: Update, onProgress: (Int) -> Unit): File = withContext(Dispatchers.IO) {
+        val apkFile = File(context.cacheDir, "update-${UUID.randomUUID()}.apk")
+        try {
+            val accumulator = Sha256Accumulator()
+            val written = apkFile.outputStream().use { out ->
+                download(update, accumulator, out, onProgress)
+            }
+            if (!matchesAsset(update, accumulator.hex(), written)) {
+                throw IOException("Downloaded APK does not match its digest")
+            }
+            val archive = context.packageManager.getPackageArchiveInfo(
+                apkFile.absolutePath,
+                PackageManager.GET_SIGNING_CERTIFICATES,
+            )
+            val signers = archive?.signingInfo?.apkContentsSigners
+            val certDer = if (signers?.size == 1) signers.single().toByteArray() else null
+            val rejection = DownloadedApkVerifier.verify(
+                update,
+                archive?.longVersionCode ?: -1,
+                certDer,
+                expectedSignerSha256,
+            )
+            if (rejection != null) throw IOException(rejection)
+            apkFile
+        } catch (t: Throwable) {
+            apkFile.delete()
+            throw t
         }
     }
 

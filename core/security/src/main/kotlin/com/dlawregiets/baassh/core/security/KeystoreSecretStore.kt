@@ -20,11 +20,12 @@ import javax.crypto.spec.GCMParameterSpec
 class KeystoreSecretStore(
     context: Context,
     private val biometricGate: BiometricGate,
+    private val keyStore: KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) },
+    prefsName: String = "baassh.secrets",
 ) : SecretStore {
 
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences("baassh.secrets", Context.MODE_PRIVATE)
-    private val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+    private val prefs = appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     private val keyguard = appContext.getSystemService(KeyguardManager::class.java)
     private val random = SecureRandom()
 

@@ -4,7 +4,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.dlawregiets.baassh.core.transport.SshSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,6 +21,33 @@ class SshAlgorithmTest {
             "ecdh-sha2-nistp521",
             "diffie-hellman-group16-sha512",
             "diffie-hellman-group14-sha256",
+        )
+
+    private val allowedHostKeys =
+        setOf(
+            "ssh-ed25519",
+            "ecdsa-sha2-nistp256",
+            "ecdsa-sha2-nistp384",
+            "ecdsa-sha2-nistp521",
+            "rsa-sha2-512",
+            "rsa-sha2-256",
+        )
+    private val allowedCrypt =
+        setOf(
+            "chacha20-poly1305@openssh.com",
+            "aes256-gcm@openssh.com",
+            "aes128-gcm@openssh.com",
+            "aes256-ctr",
+            "aes192-ctr",
+            "aes128-ctr",
+        )
+    private val allowedMac =
+        setOf(
+            "hmac-sha2-512-etm@openssh.com",
+            "hmac-sha2-256-etm@openssh.com",
+            "hmac-sha2-512",
+            "hmac-sha2-256",
+            "INTEGRATED-AES-GCM",
         )
 
     private fun methods(session: SshSession): Map<String, String> {
@@ -45,7 +71,9 @@ class SshAlgorithmTest {
             assertEquals(setOf("kex", "hostkey", "crypt", "mac"), methods.keys)
             methods.values.forEach { assertTrue("empty method", it.isNotEmpty()) }
             assertTrue("unexpected kex ${methods["kex"]}", methods["kex"] in allowedKex)
-            assertNotEquals("ssh-rsa", methods["hostkey"])
+            assertTrue("unexpected hostkey ${methods["hostkey"]}", methods["hostkey"] in allowedHostKeys)
+            assertTrue("unexpected crypt ${methods["crypt"]}", methods["crypt"] in allowedCrypt)
+            assertTrue("unexpected mac ${methods["mac"]}", methods["mac"] in allowedMac)
             methods.values.forEach { value ->
                 assertFalse("sha1 negotiated: $value", value.contains("sha1"))
                 assertFalse("ssh-dss negotiated: $value", value.contains("ssh-dss"))
@@ -80,4 +108,14 @@ class SshAlgorithmTest {
             }
         }
     }
+    @Test
+    fun legacyOnlyServerIsRejected() {
+        SshSession().use { session ->
+            assertFalse(
+                "legacy-only server should not negotiate",
+                session.connect("10.0.2.2", 2225),
+            )
+        }
+    }
+
 }

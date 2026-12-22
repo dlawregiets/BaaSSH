@@ -9,6 +9,8 @@ HOST_KEY="$RUNTIME/host_ed25519"
 AUTH_KEYS="$RUNTIME/authorized_keys"
 PID_FILE="$RUNTIME/server.pid"
 LOG_FILE="$RUNTIME/server.log"
+LEGACY_PID_FILE="$RUNTIME/legacy.pid"
+LEGACY_LOG_FILE="$RUNTIME/legacy.log"
 PASSWORD="${BAASSH_TEST_PASSWORD:-baassh-test-password}"
 SHELL_PATH="${BAASSH_TEST_SHELL:-/bin/bash}"
 
@@ -43,19 +45,33 @@ start() {
     -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
     >"$LOG_FILE" 2>&1 &
   echo $! > "$PID_FILE"
+  nohup "$BIN" -addr 0.0.0.0:2225 -legacy-only \
+    -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
+    >"$LEGACY_LOG_FILE" 2>&1 &
+  echo $! > "$LEGACY_PID_FILE"
   sleep 1
   if ! kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
     cat "$LOG_FILE"
     exit 1
   fi
-  echo "started pid=$(cat "$PID_FILE") on 0.0.0.0:2222"
+  if ! kill -0 "$(cat "$LEGACY_PID_FILE")" 2>/dev/null; then
+    cat "$LEGACY_LOG_FILE"
+    exit 1
+  fi
+  echo "started pid=$(cat "$PID_FILE") on 0.0.0.0:2222; legacy pid=$(cat "$LEGACY_PID_FILE") on 0.0.0.0:2225"
   fingerprint
 }
 
 stop() {
-  if [[ -f "$PID_FILE" ]]; then
-    kill "$(cat "$PID_FILE")" 2>/dev/null || true
-    rm -f "$PID_FILE"
+  local stopped=0
+  for pid_file in "$PID_FILE" "$LEGACY_PID_FILE"; do
+    if [[ -f "$pid_file" ]]; then
+      kill "$(cat "$pid_file")" 2>/dev/null || true
+      rm -f "$pid_file"
+      stopped=1
+    fi
+  done
+  if [[ "$stopped" -eq 1 ]]; then
     echo "stopped"
   else
     echo "not running"
