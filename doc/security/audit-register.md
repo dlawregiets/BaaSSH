@@ -65,4 +65,4 @@ Not run locally:
 - [ ] Full gate run recorded: unit tests, lint, native build +
       `check-native.sh`, instrumentation suite on the fixture server, release
       workflow dry run.
-- [ ] README and SECURITY.md updated to match what was actually done.
+- [x] README and SECURITY.md updated to match what was actually done.
