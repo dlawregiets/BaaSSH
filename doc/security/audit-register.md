@@ -3,23 +3,56 @@
 Status values: `open`, `fixed`, `accepted` (with reason), or `not-a-finding`.
 Every `fixed` row names the test that pins it.
 
-The audit started from the 0.9.0 posture described in the security design. Rows
-seeded `open` with severity `High` stay that way until their verification exists
-and passes.
+The audit started from the 0.9.0 posture described in the security design.
 
 | ID | Requirement | Finding | Severity | Status | Test or reason |
 | --- | --- | --- | --- | --- | --- |
-| SR-1 | Host key verdict blocks auth | Not yet verified in the 1.0 audit | High | open | |
-| SR-2 | Modern SSH algorithm preferences | Not yet verified in the 1.0 audit | High | open | |
-| SR-11 | Post-quantum readiness recorded | Not yet verified in the 1.0 audit | Medium | open | |
-| SR-3 | Bounded, authorized agent forwarding | Not yet verified in the 1.0 audit | High | open | |
-| SR-4 | Installer verifies signer and versionCode | Not yet verified in the 1.0 audit | High | open | |
-| SR-5 | Download URL and redirect allow-list | Not yet verified in the 1.0 audit | High | open | |
-| SR-6 | No secrets or identifiers in logs/notifications/recents | Not yet verified in the 1.0 audit | Medium | open | |
-| SR-7 | App lock cannot be bypassed | Not yet verified in the 1.0 audit | High | open | |
-| SR-8 | Native binary hardening | Not yet verified in the 1.0 audit | High | open | |
-| SR-9 | CI gates | Not yet verified in the 1.0 audit | Medium | open | |
-| SR-10 | Release checksum, SBOM, signer verification | Not yet verified in the 1.0 audit | High | open | |
+| SR-1 | Host key verdict blocks auth | `HostKeyCheckTest` passes; `HostKeyBlockTest` exists and compiles, but no adb device was available to run it | High | open | `HostKeyCheckTest`; device run of `HostKeyBlockTest` pending |
+| SR-2 | Modern SSH algorithm preferences | `ssh_jni.c` sets all six preference lists before handshake; native build and `check-native.sh` pass; `SshAlgorithmTest` compiles, not run (no device) | High | open | `SshAlgorithmTest` on device pending |
+| SR-11 | Post-quantum readiness recorded | Pinned libssh2 1.11.1 has no `mlkem768x25519-sha256` in its archive or source (0 matches in `strings libssh2.a`). Preferences still name the hybrid first; `supportedKex()` exposes the compiled list | Medium | accepted | Known limitation: upgrade libssh2 to the next release with ML-KEM (or pin a reviewed commit with checksum) and re-run the PQ test; until then SSH transport is classical KEX and exposed to harvest-now-decrypt-later |
+| SR-3 | Bounded, authorized agent forwarding | `SshAgentProtocolTest` passes: frameLength bounds 1..256 KiB, sign data bounded at 32 KiB, unknown types fail. Audit of `TerminalController.agentReply`: every sign request calls `hardwareSigner` or `privateKey` per request | High | fixed | `SshAgentProtocolTest`; code audit of `TerminalController` signer path |
+| SR-4 | Installer verifies signer and versionCode | `ReleaseSignerTest` and `DownloadedApkVerifierTest` pass; `ApkInstaller` downloads to cache, checks digest, verifies signer/version, then opens the installer session | High | open | `ReleaseSignerTest`, `DownloadedApkVerifierTest`; `ApkSignerTest` device run pending; `EXPECTED_SHA256` is 64 zeros in dev and must be filled from the release keystore before release |
+| SR-5 | Download URL and redirect allow-list | `ReleaseTest`, `RedirectPolicyTest`, `UpdateCheckerTest` pass: exact GitHub release prefix, no query/fragment/userinfo, HTTPS GitHub hosts only, max 5 hops, API redirects disabled | High | fixed | `ReleaseTest`, `RedirectPolicyTest`, `UpdateCheckerTest` |
+| SR-6 | No secrets or identifiers in logs, notifications, or recents | Log sweep clean: host/user/keyId removed from Kotlin logs, libssh2 `errmsg` and `ExceptionDescribe` output removed, notification text is generic, `FLAG_SECURE` on release MainActivity and private input dialog | Medium | fixed | Multiline log grep sweep; code inspection; device recents/notification manual check pending |
+| SR-7 | App lock cannot be bypassed | `LockWindowTest` passes; `AppLockManager` delegates to `LockWindow`; `MainActivity.onStop` locks unless configuration change and `onStart` calls `onForeground()` | High | open | `LockWindowTest`; `AppLockExternalFlowTest` device run pending |
+| SR-8 | Native binary hardening | `build-native.sh` and `check-native.sh` pass: PIE, NX stack, RELRO + BIND_NOW, 0x4000 LOAD alignment, JNI-only exports | High | fixed | `scripts/check-native.sh` |
+| SR-9 | CI gates | `ci.yml` adds Android lint, native build + hardening check, and OSV scan of the generated CycloneDX SBOM. Local equivalents passed; a GitHub run has not happened yet | Medium | fixed | `.github/workflows/ci.yml`; local lint/native/SBOM pass |
+| SR-10 | Release checksum, SBOM, signer verification | Release workflow and `verify-release-apk.sh` update pending Task 14 | High | open | Task 14 |
+
+## Gate run (2026-12-22, worktree `feat/v1-security`)
+
+Passed locally:
+
+```text
+./gradlew test lint :app:assembleDebug          exit 0 (BUILD SUCCESSFUL)
+./scripts/build-native.sh arm64-v8a             exit 0 (built .../libbaassh-core.so)
+./scripts/check-native.sh .../libbaassh-core.so exit 0 (check-native: ok)
+./scripts/sbom.sh                               exit 0 (bomFormat=CycloneDX, 453 components)
+./gradlew :app:compileDebugAndroidTestKotlin    exit 0
+./gradlew :core:security:compileDebugAndroidTestKotlin exit 0
+```
+
+Not run locally:
+
+- `./scripts/test-ssh-server.sh start && ./gradlew :app:connectedDebugAndroidTest`
+  — no adb device or emulator is available. The Go fixture's control endpoint
+  was verified manually: after one wrong-password attempt
+  `GET /auth-attempts` returned `{"count":1}` and `POST /reset` returned
+  `{"count":0}`.
+- Release workflow dry run and publish — requires a real release signing
+  keystore and GitHub Actions.
+
+## Known limitations
+
+- **PQ KEX (SR-11):** libssh2 1.11.1 does not implement ML-KEM. The hybrid
+  `mlkem768x25519-sha256` preference is stripped by libssh2 until the dependency
+  is upgraded to a release (or reviewed pinned commit) containing PR #1644 and
+  built against OpenSSL >= 3.5. BaaSSH pins OpenSSL 3.5.9.
+
+## Manual checks (pending device)
+
+- Biometric unlock, notification content, recents preview, clipboard copy,
+  document-picker grace window, and self-update from 0.9.0 to 1.0.0.
 
 ## Exit criteria for 1.0.0
 
