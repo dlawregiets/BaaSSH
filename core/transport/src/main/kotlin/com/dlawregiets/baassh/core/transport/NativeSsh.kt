@@ -167,12 +167,14 @@ class SshSession : AutoCloseable {
 
     fun supportedKex(): String? = if (handle == 0L) null else NativeSsh.supportedKex(handle)
 
-    fun algorithmPrefs(): String? = NativeSsh.algorithmPrefs()
-
     override fun close() {
         if (handle != 0L) {
             NativeSsh.close(handle)
             handle = 0L
         }
+    }
+
+    companion object {
+        fun algorithmPrefs(): String? = NativeSsh.algorithmPrefs()
     }
 }

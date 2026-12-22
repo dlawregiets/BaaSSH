@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/rsa"
 	"encoding/json"
 	"encoding/pem"
 	"flag"
@@ -30,7 +31,10 @@ func main() {
 	password := flag.String("password", "baassh-test-password", "test password")
 	shell := flag.String("shell", "/bin/bash", "shell path")
 	controlAddr := flag.String("control-addr", "", "optional control HTTP listen address")
-	legacyOnly := flag.Bool("legacy-only", false, "offer only legacy kex/cipher/mac")
+	legacyKex := flag.Bool("legacy-kex", false, "offer only legacy kex")
+	legacyCipher := flag.Bool("legacy-cipher", false, "offer only legacy cipher")
+	legacyMac := flag.Bool("legacy-mac", false, "offer only legacy mac with aes256-ctr")
+	legacyHostkey := flag.Bool("legacy-hostkey", false, "offer only ssh-rsa host key")
 	flag.Parse()
 
 	if *hostKeyPath == "" {
@@ -77,18 +81,41 @@ func main() {
 			return false
 		},
 	}
-	if *legacyOnly {
+	if *legacyKex || *legacyCipher || *legacyMac {
 		server.ServerConfigCallback = func(ssh.Context) *xssh.ServerConfig {
-			return &xssh.ServerConfig{
-				Config: xssh.Config{
-					KeyExchanges: []string{xssh.InsecureKeyExchangeDH14SHA1},
-					Ciphers:      []string{xssh.InsecureCipherAES128CBC},
-					MACs:         []string{xssh.HMACSHA1},
-				},
+			cfg := &xssh.ServerConfig{}
+			if *legacyKex {
+				cfg.KeyExchanges = []string{xssh.InsecureKeyExchangeDH14SHA1}
 			}
+			if *legacyCipher {
+				cfg.Ciphers = []string{xssh.InsecureCipherAES128CBC}
+			}
+			if *legacyMac {
+				cfg.Ciphers = []string{xssh.CipherAES256CTR}
+				cfg.MACs = []string{xssh.HMACSHA1}
+			}
+			return cfg
 		}
 	}
-	server.AddHostKey(signer)
+	if *legacyHostkey {
+		rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			log.Fatal(err)
+		}
+		rsaSigner, err := xssh.NewSignerFromKey(rsaKey)
+		if err != nil {
+			log.Fatal(err)
+		}
+		restricted, err := xssh.NewSignerWithAlgorithms(
+			rsaSigner.(xssh.AlgorithmSigner), []string{xssh.KeyAlgoRSA})
+		if err != nil {
+			log.Fatal(err)
+		}
+		server.AddHostKey(restricted)
+		log.Printf("legacy host key: ssh-rsa only")
+	} else {
+		server.AddHostKey(signer)
+	}
 	if *controlAddr != "" {
 		mux := http.NewServeMux()
 		mux.HandleFunc("/auth-attempts", func(w http.ResponseWriter, r *http.Request) {

@@ -9,8 +9,14 @@ HOST_KEY="$RUNTIME/host_ed25519"
 AUTH_KEYS="$RUNTIME/authorized_keys"
 PID_FILE="$RUNTIME/server.pid"
 LOG_FILE="$RUNTIME/server.log"
-LEGACY_PID_FILE="$RUNTIME/legacy.pid"
-LEGACY_LOG_FILE="$RUNTIME/legacy.log"
+EXTRA_PORTS=(2225 2226 2227 2228)
+EXTRA_FLAGS=(-legacy-kex -legacy-cipher -legacy-mac -legacy-hostkey)
+EXTRA_PID_FILES=(
+  "$RUNTIME/legacy-kex.pid"
+  "$RUNTIME/legacy-cipher.pid"
+  "$RUNTIME/legacy-mac.pid"
+  "$RUNTIME/legacy-hostkey.pid"
+)
 PASSWORD="${BAASSH_TEST_PASSWORD:-baassh-test-password}"
 SHELL_PATH="${BAASSH_TEST_SHELL:-/bin/bash}"
 
@@ -45,26 +51,35 @@ start() {
     -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
     >"$LOG_FILE" 2>&1 &
   echo $! > "$PID_FILE"
-  nohup "$BIN" -addr 0.0.0.0:2225 -legacy-only \
-    -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
-    >"$LEGACY_LOG_FILE" 2>&1 &
-  echo $! > "$LEGACY_PID_FILE"
+  for i in "${!EXTRA_PORTS[@]}"; do
+    port="${EXTRA_PORTS[$i]}"
+    flag="${EXTRA_FLAGS[$i]}"
+    pid_file="${EXTRA_PID_FILES[$i]}"
+    log_file="$RUNTIME/legacy-$port.log"
+    nohup "$BIN" -addr "0.0.0.0:$port" "$flag" \
+      -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
+      >"$log_file" 2>&1 &
+    echo $! > "$pid_file"
+  done
   sleep 1
   if ! kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
     cat "$LOG_FILE"
     exit 1
   fi
-  if ! kill -0 "$(cat "$LEGACY_PID_FILE")" 2>/dev/null; then
-    cat "$LEGACY_LOG_FILE"
-    exit 1
-  fi
-  echo "started pid=$(cat "$PID_FILE") on 0.0.0.0:2222; legacy pid=$(cat "$LEGACY_PID_FILE") on 0.0.0.0:2225"
+  for i in "${!EXTRA_PORTS[@]}"; do
+    pid_file="${EXTRA_PID_FILES[$i]}"
+    if ! kill -0 "$(cat "$pid_file")" 2>/dev/null; then
+      cat "$RUNTIME/legacy-${EXTRA_PORTS[$i]}.log"
+      exit 1
+    fi
+  done
+  echo "started pid=$(cat "$PID_FILE") on 0.0.0.0:2222; fixtures on ${EXTRA_PORTS[*]}"
   fingerprint
 }
 
 stop() {
   local stopped=0
-  for pid_file in "$PID_FILE" "$LEGACY_PID_FILE"; do
+  for pid_file in "$PID_FILE" "${EXTRA_PID_FILES[@]}"; do
     if [[ -f "$pid_file" ]]; then
       kill "$(cat "$pid_file")" 2>/dev/null || true
       rm -f "$pid_file"

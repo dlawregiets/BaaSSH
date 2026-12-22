@@ -8,7 +8,7 @@ The audit started from the 0.9.0 posture described in the security design.
 | ID | Requirement | Finding | Severity | Status | Test or reason |
 | --- | --- | --- | --- | --- | --- |
 | SR-1 | Host key verdict blocks auth | `HostKeyCheckTest` passes; `HostKeyBlockTest` exists and compiles, but no adb device was available to run it | High | open | `HostKeyCheckTest`; device run of `HostKeyBlockTest` pending |
-| SR-2 | Modern SSH algorithm preferences | `ssh_jni.c` sets all six preference lists before handshake; native build and `check-native.sh` pass; `SshAlgorithmTest` now asserts explicit allow-lists for hostkey/crypt/mac and rejects the legacy-only fixture on port 2225; compiles, not run (no device) | High | open | `SshAlgorithmTest` on device pending |
+| SR-2 | Modern SSH algorithm preferences | `ssh_jni.c` sets all six preference lists before handshake; native build and `check-native.sh` pass; `SshAlgorithmTest` asserts exact configured list/order and rejects per-category legacy fixtures on ports 2225-2228 (KEX, cipher, MAC, hostkey); compiles, not run (no device) | High | open | `SshAlgorithmTest` on device pending |
 | SR-11 | Post-quantum readiness recorded | Pinned libssh2 1.11.1 has no `mlkem768x25519-sha256` in its archive or source (0 matches in `strings libssh2.a`). Preferences still name the hybrid first; `supportedKex()` exposes the compiled list | Medium | accepted | Known limitation: upgrade libssh2 to the next release with ML-KEM (or pin a reviewed commit with checksum) and re-run the PQ test; until then SSH transport is classical KEX and exposed to harvest-now-decrypt-later |
 | SR-3 | Bounded, authorized agent forwarding | `SshAgentProtocolTest` passes: frameLength bounds 1..256 KiB, sign data bounded at 32 KiB, unknown message types return failure, non-sign requests parse to null. Audit of `TerminalController.agentReply`: every sign request calls `hardwareSigner` or `privateKey` per request; no controller-level signer-gate instrumentation test exists | High | fixed | `SshAgentProtocolTest`; code audit of `TerminalController` signer path |
 | SR-4 | Installer verifies signer and versionCode | `ReleaseSignerTest` and `DownloadedApkVerifierTest` pass; `ApkInstaller.downloadAndVerify` (the path `install` uses before opening a session) rejects an untrusted signer, wrong versionCode and disallowed redirect in `ApkInstallGateTest`; compiles, not run (no device) | High | open | `ReleaseSignerTest`, `DownloadedApkVerifierTest`; `ApkInstallGateTest` and `ApkSignerTest` device runs pending; `EXPECTED_SHA256` is 64 zeros in dev and must be filled from the release keystore before release |
@@ -32,7 +32,7 @@ Passed locally:
 ./gradlew :app:compileDebugAndroidTestKotlin    exit 0
 ./gradlew :core:security:compileDebugAndroidTestKotlin exit 0
 ./gradlew :app:compileDebugAndroidTestKotlin (after review fixes) exit 0
-./scripts/test-ssh-server.sh restart/stop           legacy fixture on 2225 starts; control endpoint ok
+./scripts/test-ssh-server.sh restart/stop           legacy category fixtures 2225-2228 start; OpenSSH confirms offers
 ./scripts/verify-release-apk.sh /bin/true             exit 1 (placeholder hash refused)
 ./scripts/verify-release-apk.sh <debug apk> <wrong>   exit 1 (signer mismatch refused)
 ./scripts/verify-release-apk.sh <debug apk> <actual>  exit 0 (signer matches)

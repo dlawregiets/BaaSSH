@@ -146,7 +146,7 @@ class SshAlgorithmTest {
     }
     @Test
     fun configuredPrefsMatchSpecInOrder() {
-        val raw = assertNotNullString(SshSession().algorithmPrefs())
+        val raw = assertNotNullString(SshSession.algorithmPrefs())
         val prefs =
             raw.split(';').associate { part ->
                 val (key, value) = part.split('=', limit = 2)
@@ -158,21 +158,29 @@ class SshAlgorithmTest {
         assertEquals(expectedMac, prefs["mac"])
     }
 
-    @Test
-    fun legacyOnlyServerIsRejected() {
+    private fun assertCategoryRejected(port: Int) {
         val reachable =
             runCatching {
                 java.net.Socket().use {
-                    it.connect(java.net.InetSocketAddress("10.0.2.2", 2225), 3000)
+                    it.connect(java.net.InetSocketAddress("10.0.2.2", port), 3000)
                 }
             }.isSuccess
-        assertTrue("legacy fixture is not reachable", reachable)
+        assertTrue("fixture on $port is not reachable", reachable)
         SshSession().use { session ->
-            assertFalse(
-                "legacy-only server should not negotiate",
-                session.connect("10.0.2.2", 2225),
-            )
+            assertFalse("legacy category on $port should not negotiate", session.connect("10.0.2.2", port))
         }
     }
+
+    @Test
+    fun legacyKexOnlyServerIsRejected() = assertCategoryRejected(2225)
+
+    @Test
+    fun legacyCipherOnlyServerIsRejected() = assertCategoryRejected(2226)
+
+    @Test
+    fun legacyMacOnlyServerIsRejected() = assertCategoryRejected(2227)
+
+    @Test
+    fun legacyHostKeyOnlyServerIsRejected() = assertCategoryRejected(2228)
 
 }
