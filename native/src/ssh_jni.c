@@ -55,7 +55,6 @@ static void on_auth_agent(LIBSSH2_SESSION *session, LIBSSH2_CHANNEL *channel, vo
   }
   if ((*env)->ExceptionCheck(env)) {
     LOGE("agent channel callback raised an exception");
-    (*env)->ExceptionDescribe(env);
     (*env)->ExceptionClear(env);
   }
   if (attached) (*h->vm)->DetachCurrentThread(h->vm);
@@ -381,11 +380,8 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPassword(
       wait_session(h, 500);
       continue;
     }
-    char *errmsg = NULL;
-    int errlen = 0;
-    int errcode = libssh2_session_last_error(h->session, &errmsg, &errlen, 0);
-    LOGE("userauth_password rc=%d errno=%d msg=%s", rc, errcode,
-         errmsg ? errmsg : "(none)");
+    int errcode = libssh2_session_last_error(h->session, NULL, NULL, 0);
+    LOGE("userauth_password rc=%d errno=%d", rc, errcode);
     (*env)->ReleaseByteArrayElements(env, password, pass, JNI_ABORT);
     (*env)->ReleaseStringUTFChars(env, user, user_c);
     return rc == 0 ? 0 : -1;
@@ -417,13 +413,8 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPublicKey(
       continue;
     }
     if (rc != 0) {
-      char *errmsg = NULL;
-      int errlen = 0;
-      int errcode = libssh2_session_last_error(h->session, &errmsg, &errlen, 0);
-      /* Key bytes and passphrase stay out of the log; length plus the libssh2
-       * error separates a PEM parse failure from a server-side rejection. */
-      LOGE("userauth_publickey rc=%d errno=%d key_len=%d passphrase=%s msg=%s", rc,
-           errcode, (int)key_len, pass_c ? "yes" : "no", errmsg ? errmsg : "(none)");
+      int errcode = libssh2_session_last_error(h->session, NULL, NULL, 0);
+      LOGE("userauth_publickey rc=%d errno=%d", rc, errcode);
     }
     (*env)->ReleaseByteArrayElements(env, private_key, key, JNI_ABORT);
     (*env)->ReleaseStringUTFChars(env, user, user_c);
@@ -457,7 +448,6 @@ static int sign_with_java(LIBSSH2_SESSION *session, unsigned char **sig, size_t 
   (*env)->DeleteLocalRef(env, input);
   if ((*env)->ExceptionCheck(env)) {
     LOGE("signer raised an exception");
-    (*env)->ExceptionDescribe(env);
     (*env)->ExceptionClear(env);
     return -1;
   }
@@ -514,11 +504,8 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPublicKeySigner(
     break;
   }
   if (rc != 0) {
-    char *errmsg = NULL;
-    int errlen = 0;
-    int errcode = libssh2_session_last_error(h->session, &errmsg, &errlen, 0);
-    LOGE("userauth_publickey(signer) rc=%d errno=%d msg=%s", rc, errcode,
-         errmsg ? errmsg : "(none)");
+    int errcode = libssh2_session_last_error(h->session, NULL, NULL, 0);
+    LOGE("userauth_publickey(signer) rc=%d errno=%d", rc, errcode);
   }
   (*env)->ReleaseByteArrayElements(env, public_key, pub, JNI_ABORT);
   (*env)->DeleteLocalRef(env, cls);
