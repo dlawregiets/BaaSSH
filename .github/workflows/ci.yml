@@ -31,3 +31,55 @@ jobs:
       - name: Unit tests and debug build
         run: ./gradlew test :app:assembleDebug --stacktrace
 
+      - name: Android lint
+        run: ./gradlew lint --stacktrace
+
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+
+      - name: Install SDK packages
+        run: >
+          sdkmanager
+          "platforms;android-36"
+          "build-tools;35.0.0"
+          "ndk;28.2.13676358"
+          "cmake;3.31.6"
+
+      - name: Cache native toolchains
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .toolchains/build
+            .toolchains/src
+            .toolchains/zig-0.17.1
+          key: toolchains-${{ runner.os }}-${{ hashFiles('scripts/build-toolchains.sh') }}
+
+      - name: Build native toolchains
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          export CMAKE="$ANDROID_HOME/cmake/3.31.6/bin/cmake"
+          export NINJA="$(command -v ninja)"
+          {
+            echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+            echo "CMAKE=$CMAKE"
+            echo "NINJA=$NINJA"
+          } >> "$GITHUB_ENV"
+          ./scripts/build-toolchains.sh
+
+      - name: Build native library
+        run: ./scripts/build-native.sh arm64-v8a
+
+      - name: Check native hardening
+        run: ./scripts/check-native.sh app/src/main/jniLibs/arm64-v8a/libbaassh-core.so
+
