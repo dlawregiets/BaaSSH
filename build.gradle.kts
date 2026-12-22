@@ -6,3 +6,9 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.cyclonedx.bom)
 }
+
+allprojects {
+    tasks.withType<org.cyclonedx.gradle.CyclonedxDirectTask>().configureEach {
+        includeConfigs.set(listOf(".*RuntimeClasspath", ".*CompileClasspath"))
+    }
+}

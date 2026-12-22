@@ -17,7 +17,7 @@ fragment = "1.9.1"
 androidxTestCore = "1.7.0"
 androidxTestRunner = "1.7.0"
 espresso = "3.7.0"
-orgJson = "20250517"
+orgJson = "20261213"
 cyclonedx = "3.6.1"
 
 [libraries]

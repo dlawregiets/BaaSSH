@@ -16,7 +16,7 @@ The audit started from the 0.9.0 posture described in the security design.
 | SR-6 | No secrets or identifiers in logs, notifications, or recents | Log sweep clean: host/user/keyId removed from Kotlin logs, libssh2 `errmsg` and `ExceptionDescribe` output removed, notification text is generic, `FLAG_SECURE` set unconditionally on MainActivity and on the private input dialog | Medium | fixed | Multiline log grep sweep; `AppNavigationTest.mainActivityContentIsSecure`; code inspection; device recents/notification manual check pending |
 | SR-7 | App lock cannot be bypassed | `LockWindowTest` passes; `AppLockManager` delegates to `LockWindow`; `MainActivity.onStop` locks unless configuration change and `onStart` calls `onForeground()` | High | open | `LockWindowTest`; `AppLockExternalFlowTest` device run pending |
 | SR-8 | Native binary hardening | `build-native.sh` and `check-native.sh` pass: PIE, NX stack, RELRO + BIND_NOW, 0x4000 LOAD alignment, JNI-only exports | High | fixed | `scripts/check-native.sh` |
-| SR-9 | CI gates | `ci.yml` adds Android lint, native build + hardening check, and OSV scan of `build/reports/cyclonedx/bom.json` (a filename OSV accepts). Local equivalents passed; a GitHub run has not happened yet | Medium | fixed | `.github/workflows/ci.yml`; local lint/native/SBOM pass |
+| SR-9 | CI gates | `ci.yml` adds Android lint, native build + hardening check, and OSV scan of `build/reports/cyclonedx/bom.json` (a filename OSV accepts). Local OSV scan of the 245-package SBOM reports no issues; a GitHub run has not happened yet | Medium | fixed | `.github/workflows/ci.yml`; local lint/native/SBOM/OSV pass |
 | SR-10 | Release checksum, SBOM, signer verification | `verify-release-apk.sh` refuses a placeholder hash, a mismatched signer, and a missing file; release workflow runs it, writes `.apk.sha256`, builds `baassh-sbom.json`, and uploads all three to the draft release | High | fixed | `verify-release-apk.sh` local checks (placeholder/mismatch/match); release workflow YAML parsed |
 
 ## Gate run (2026-12-22, worktree `feat/v1-security`)
@@ -27,7 +27,8 @@ Passed locally:
 ./gradlew test lint :app:assembleDebug          exit 0 (BUILD SUCCESSFUL)
 ./scripts/build-native.sh arm64-v8a             exit 0 (built .../libbaassh-core.so)
 ./scripts/check-native.sh .../libbaassh-core.so exit 0 (check-native: ok)
-./scripts/sbom.sh                               exit 0 (bomFormat=CycloneDX, 453 components)
+./scripts/sbom.sh                               exit 0 (bomFormat=CycloneDX, 245 components; compile/runtime classpaths)
+~/toolchains/osv-scanner/osv-scanner --sbom build/reports/cyclonedx/bom.json  exit 0 (No issues found, 245 packages)
 ./gradlew :app:compileDebugAndroidTestKotlin    exit 0
 ./gradlew :core:security:compileDebugAndroidTestKotlin exit 0
 ./gradlew :app:compileDebugAndroidTestKotlin (after review fixes) exit 0
@@ -36,6 +37,15 @@ Passed locally:
 ./scripts/verify-release-apk.sh <debug apk> <wrong>   exit 1 (signer mismatch refused)
 ./scripts/verify-release-apk.sh <debug apk> <actual>  exit 0 (signer matches)
 python3 yaml parse ci.yml/release.yml                  ok
+```
+
+SBOM scope: `cyclonedxDirectBom` is limited to `*RuntimeClasspath` and
+`*CompileClasspath` so build-tooling internal configurations (AGP test
+platform Netty/Guava/Protobuf, Kotlin BouncyCastle/SwiftExport tooling) do not
+appear as shipped dependencies. `org.json` (test-only) was upgraded to
+20261213 to clear GHSA-ghc9-756g-vrcv.
+
+```text
 ```
 
 Not run locally:
