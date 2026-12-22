@@ -4,15 +4,18 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/json"
 	"encoding/pem"
 	"flag"
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/creack/pty"
@@ -26,6 +29,7 @@ func main() {
 	authorizedKeysPath := flag.String("authorized-keys", "", "authorized_keys path (optional)")
 	password := flag.String("password", "baassh-test-password", "test password")
 	shell := flag.String("shell", "/bin/bash", "shell path")
+	controlAddr := flag.String("control-addr", "", "optional control HTTP listen address")
 	flag.Parse()
 
 	if *hostKeyPath == "" {
@@ -54,13 +58,16 @@ func main() {
 		log.Printf("authorized keys: %d", len(authorizedKeys))
 	}
 
+	var authAttempts atomic.Int64
 	server := &ssh.Server{
 		Addr:    *addr,
 		Handler: handler(*shell),
 		PasswordHandler: func(ctx ssh.Context, pass string) bool {
+			authAttempts.Add(1)
 			return pass == *password
 		},
 		PublicKeyHandler: func(ctx ssh.Context, key ssh.PublicKey) bool {
+			authAttempts.Add(1)
 			for _, allowed := range authorizedKeys {
 				if bytes.Equal(key.Marshal(), allowed.Marshal()) {
 					return true
@@ -70,6 +77,28 @@ func main() {
 		},
 	}
 	server.AddHostKey(signer)
+	if *controlAddr != "" {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/auth-attempts", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]int64{"count": authAttempts.Load()})
+		})
+		mux.HandleFunc("/reset", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			authAttempts.Store(0)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]int64{"count": 0})
+		})
+		go func() {
+			log.Printf("control listening on %s", *controlAddr)
+			if err := http.ListenAndServe(*controlAddr, mux); err != nil {
+				log.Printf("control server stopped: %v", err)
+			}
+		}()
+	}
 	log.Printf("listening on %s", *addr)
 	log.Fatal(server.ListenAndServe())
 }

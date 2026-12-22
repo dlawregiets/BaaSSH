@@ -39,7 +39,8 @@ start() {
   else
     AUTH_ARGS=()
   fi
-  nohup "$BIN" -addr 0.0.0.0:2222 -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
+  nohup "$BIN" -addr 0.0.0.0:2222 -control-addr 127.0.0.1:2223 \
+    -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
     >"$LOG_FILE" 2>&1 &
   echo $! > "$PID_FILE"
   sleep 1
