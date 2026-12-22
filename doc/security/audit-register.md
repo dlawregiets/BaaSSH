@@ -17,7 +17,7 @@ The audit started from the 0.9.0 posture described in the security design.
 | SR-7 | App lock cannot be bypassed | `LockWindowTest` passes; `AppLockManager` delegates to `LockWindow`; `MainActivity.onStop` locks unless configuration change and `onStart` calls `onForeground()` | High | open | `LockWindowTest`; `AppLockExternalFlowTest` device run pending |
 | SR-8 | Native binary hardening | `build-native.sh` and `check-native.sh` pass: PIE, NX stack, RELRO + BIND_NOW, 0x4000 LOAD alignment, JNI-only exports | High | fixed | `scripts/check-native.sh` |
 | SR-9 | CI gates | `ci.yml` adds Android lint, native build + hardening check, and OSV scan of the generated CycloneDX SBOM. Local equivalents passed; a GitHub run has not happened yet | Medium | fixed | `.github/workflows/ci.yml`; local lint/native/SBOM pass |
-| SR-10 | Release checksum, SBOM, signer verification | Release workflow and `verify-release-apk.sh` update pending Task 14 | High | open | Task 14 |
+| SR-10 | Release checksum, SBOM, signer verification | `verify-release-apk.sh` refuses a placeholder hash, a mismatched signer, and a missing file; release workflow runs it, writes `.apk.sha256`, builds `baassh-sbom.json`, and uploads all three to the draft release | High | fixed | `verify-release-apk.sh` local checks (placeholder/mismatch/match); release workflow YAML parsed |
 
 ## Gate run (2026-12-22, worktree `feat/v1-security`)
 
@@ -30,6 +30,10 @@ Passed locally:
 ./scripts/sbom.sh                               exit 0 (bomFormat=CycloneDX, 453 components)
 ./gradlew :app:compileDebugAndroidTestKotlin    exit 0
 ./gradlew :core:security:compileDebugAndroidTestKotlin exit 0
+./scripts/verify-release-apk.sh /bin/true             exit 1 (placeholder hash refused)
+./scripts/verify-release-apk.sh <debug apk> <wrong>   exit 1 (signer mismatch refused)
+./scripts/verify-release-apk.sh <debug apk> <actual>  exit 0 (signer matches)
+python3 yaml parse ci.yml/release.yml                  ok
 ```
 
 Not run locally:
