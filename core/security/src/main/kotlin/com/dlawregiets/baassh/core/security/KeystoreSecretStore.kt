@@ -121,8 +121,11 @@ class KeystoreSecretStore(
         val aad = unb64(parts[4])
         val ciphertext = unb64(parts[5])
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        val key = keyStore.getKey(alias, null) as? SecretKey
-            ?: throw SecretException("Credential key is missing")
+        val key = try {
+            keyStore.getKey(alias, null) as? SecretKey
+        } catch (e: Exception) {
+            throw SecretException("Credential key could not be loaded", e)
+        } ?: throw SecretException("Credential key is missing")
         try {
             when (alias) {
                 CREDENTIAL_ALIAS -> {
