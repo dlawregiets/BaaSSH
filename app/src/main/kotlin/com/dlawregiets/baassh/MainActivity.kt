@@ -16,9 +16,7 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         (application as BaasshApplication).biometricGate.activity = this
         enableEdgeToEdge()
-        if (!BuildConfig.DEBUG) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false

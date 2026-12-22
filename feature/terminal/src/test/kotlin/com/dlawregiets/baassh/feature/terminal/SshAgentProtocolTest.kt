@@ -86,4 +86,11 @@ class SshAgentProtocolTest {
         )
     }
 
+    @Test
+    fun unknownMessageTypeGetsFailure() {
+        assertEquals(99.toByte(), SshAgentProtocol.messageType(byteArrayOf(99)))
+        assertEquals(5.toByte(), SshAgentProtocol.failureMessage().single())
+        assertNull(SshAgentProtocol.parseSignRequest(byteArrayOf(99)))
+    }
+
 }
