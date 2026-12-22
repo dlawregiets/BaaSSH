@@ -1,7 +1,9 @@
 package com.dlawregiets.baassh.core.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val LATEST_RELEASE = """
@@ -83,4 +85,39 @@ class ReleaseTest {
         assertEquals(7_000_000, versionCodeOf("v7.0.0"))
         assertNull(versionCodeOf("v0.6"))
     }
+    @Test
+    fun acceptsDownloadUrlForItsReleaseTag() {
+        assertTrue(
+            allowedDownloadUrl(
+                "https://github.com/dlawregiets/BaaSSH/releases/download/v0.6.45/baassh-0.6.45-45.apk",
+                "v0.6.45",
+            ),
+        )
+    }
+
+    @Test
+    fun rejectsDownloadUrlsOutsideTheRelease() {
+        val prefix = "https://github.com/dlawregiets/BaaSSH/releases/download/v0.6.45/"
+        val bad = listOf(
+            "http://github.com/dlawregiets/BaaSSH/releases/download/v0.6.45/baassh.apk",
+            "https://evil.example/dlawregiets/BaaSSH/releases/download/v0.6.45/baassh.apk",
+            "https://github.com/other/BaaSSH/releases/download/v0.6.45/baassh.apk",
+            "https://github.com/dlawregiets/BaaSSH/releases/download/v0.6.46/baassh.apk",
+            "${prefix}baassh.apk?download=1",
+            "${prefix}baassh.apk#frag",
+            "${prefix}../v0.6.46/baassh.apk",
+            "https://github.com@evil.example/dlawregiets/BaaSSH/releases/download/v0.6.45/baassh.apk",
+        )
+        bad.forEach { url -> assertFalse(url, allowedDownloadUrl(url, "v0.6.45")) }
+    }
+
+    @Test
+    fun parseReleaseRejectsDisallowedDownloadUrl() {
+        val bad = LATEST_RELEASE.replace(
+            "https://github.com/dlawregiets/BaaSSH/releases/download/v0.6.45/baassh-0.6.45-45.apk",
+            "https://evil.example/baassh.apk",
+        )
+        assertNull(parseRelease(bad, 6044))
+    }
+
 }

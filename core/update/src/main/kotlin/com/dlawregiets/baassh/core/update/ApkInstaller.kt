@@ -111,33 +111,45 @@ class ApkInstaller(private val context: Context) {
         out: OutputStream,
         onProgress: (Int) -> Unit,
     ): Long {
-        val connection = URL(update.downloadUrl).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 10_000
-            connection.readTimeout = 30_000
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", "BaaSSH")
-            val code = connection.responseCode
-            if (code != HttpURLConnection.HTTP_OK) {
-                connection.errorStream?.close()
-                throw IOException("Download failed with HTTP $code")
-            }
-            val buffer = ByteArray(CHUNK_BYTES)
-            var total = 0L
-            connection.inputStream.use { input ->
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    if (total + read > update.sizeBytes) throw IOException("Download is longer than expected")
-                    accumulator.update(buffer, 0, read)
-                    out.write(buffer, 0, read)
-                    total += read
-                    onProgress((total * 100 / update.sizeBytes).toInt())
+        var url = update.downloadUrl
+        var hops = 0
+        while (true) {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 10_000
+                connection.readTimeout = 30_000
+                connection.instanceFollowRedirects = false
+                connection.setRequestProperty("User-Agent", "BaaSSH")
+                val code = connection.responseCode
+                if (code in setOf(301, 302, 303, 307, 308)) {
+                    val next = RedirectPolicy.next(url, connection.getHeaderField("Location"))
+                    if (next == null) throw IOException("Redirect to a disallowed host")
+                    hops += 1
+                    if (hops > RedirectPolicy.MAX_HOPS) throw IOException("Too many redirects")
+                    url = next
+                    continue
                 }
+                if (code != HttpURLConnection.HTTP_OK) {
+                    connection.errorStream?.close()
+                    throw IOException("Download failed with HTTP $code")
+                }
+                val buffer = ByteArray(CHUNK_BYTES)
+                var total = 0L
+                connection.inputStream.use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        if (total + read > update.sizeBytes) throw IOException("Download is longer than expected")
+                        accumulator.update(buffer, 0, read)
+                        out.write(buffer, 0, read)
+                        total += read
+                        onProgress((total * 100 / update.sizeBytes).toInt())
+                    }
+                }
+                return total
+            } finally {
+                connection.disconnect()
             }
-            return total
-        } finally {
-            connection.disconnect()
         }
     }
 }
