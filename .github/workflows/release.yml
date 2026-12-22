@@ -97,7 +97,10 @@ jobs:
       - name: Verify APK
         run: |
           apk="app/build/outputs/apk/release/app-release.apk"
-          test -f "$apk" || { echo "Signed APK not produced; check signing secrets" >&2; exit 1; }
+          if [[ ! -f "$apk" ]]; then
+            echo "Signed APK not produced; check signing secrets" >&2
+            exit 1
+          fi
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs "$apk"
           ./scripts/verify-release-apk.sh "$apk"
           cp "$apk" "baassh-${VERSION_NAME}.apk"
