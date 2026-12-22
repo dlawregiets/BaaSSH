@@ -9,6 +9,7 @@ plugins {
 
 allprojects {
     tasks.withType<org.cyclonedx.gradle.CyclonedxDirectTask>().configureEach {
-        includeConfigs.set(listOf(".*RuntimeClasspath", ".*CompileClasspath"))
+        includeConfigs.set(listOf("^releaseRuntimeClasspath$"))
+        skipConfigs.set(listOf("(?i).*(test|debug).*"))
     }
 }

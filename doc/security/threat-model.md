@@ -56,7 +56,7 @@ IDs.
 | SR-6 | Secrets and personal data (password, passphrase, private key, host, username, key id) never appear in logs, crash messages, notifications, or recents previews. | Manual sweep recorded in the audit register; grep check in the audit task; existing `FLAG_SECURE` tests. |
 | SR-7 | App lock cannot be bypassed. Backgrounding relocks immediately unless an explicit external flow is active; the external-flow grace window is 5 minutes and expiry relocks. | JVM `LockWindowTest`; existing `AppLockExternalFlowTest`. |
 | SR-8 | `libbaassh-core.so` is PIE, has NX stack, RELRO + BIND_NOW, 16 KB LOAD alignment, and exports only JNI entry points. | `scripts/check-native.sh` run locally and in CI. |
-| SR-9 | CI runs unit tests, Android lint, native build + SR-8 check, and a dependency vulnerability scan on every push and PR. | `.github/workflows/ci.yml`. |
+| SR-9 | CI runs unit tests, Android lint, native build + SR-8 check, and a dependency vulnerability scan on pushes to main, release tag pushes, and pull requests. | `.github/workflows/ci.yml`. |
 | SR-10 | Release publishes the APK, a SHA-256 checksum file, and an SBOM, and the workflow refuses an APK whose signer does not match the pinned certificate. | `.github/workflows/release.yml`, `scripts/verify-release-apk.sh`. |
 
 ## Manual checks

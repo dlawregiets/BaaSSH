@@ -363,6 +363,16 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_supportedKex(
   return (*env)->NewStringUTF(env, buf);
 }
 
+JNIEXPORT jstring JNICALL
+Java_com_dlawregiets_baassh_core_transport_NativeSsh_algorithmPrefs(
+    JNIEnv *env, jobject thiz) {
+  (void)thiz;
+  char buf[1024];
+  snprintf(buf, sizeof(buf), "kex=%s;hostkey=%s;crypt=%s;mac=%s",
+           KEX_PREFS, HOSTKEY_PREFS, CRYPT_PREFS, MAC_PREFS);
+  return (*env)->NewStringUTF(env, buf);
+}
+
 JNIEXPORT jint JNICALL
 Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPassword(
     JNIEnv *env, jobject thiz, jlong handle, jstring user, jbyteArray password) {

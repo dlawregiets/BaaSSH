@@ -11,6 +11,42 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class SshAlgorithmTest {
+    private val expectedKex =
+        listOf(
+            "mlkem768x25519-sha256",
+            "curve25519-sha256",
+            "curve25519-sha256@libssh.org",
+            "ecdh-sha2-nistp256",
+            "ecdh-sha2-nistp384",
+            "ecdh-sha2-nistp521",
+            "diffie-hellman-group16-sha512",
+            "diffie-hellman-group14-sha256",
+        )
+    private val expectedHostKeys =
+        listOf(
+            "ssh-ed25519",
+            "ecdsa-sha2-nistp256",
+            "ecdsa-sha2-nistp384",
+            "ecdsa-sha2-nistp521",
+            "rsa-sha2-512",
+            "rsa-sha2-256",
+        )
+    private val expectedCrypt =
+        listOf(
+            "chacha20-poly1305@openssh.com",
+            "aes256-gcm@openssh.com",
+            "aes128-gcm@openssh.com",
+            "aes256-ctr",
+            "aes192-ctr",
+            "aes128-ctr",
+        )
+    private val expectedMac =
+        listOf(
+            "hmac-sha2-512-etm@openssh.com",
+            "hmac-sha2-256-etm@openssh.com",
+            "hmac-sha2-512",
+            "hmac-sha2-256",
+        )
     private val allowedKex =
         setOf(
             "mlkem768x25519-sha256",
@@ -109,7 +145,28 @@ class SshAlgorithmTest {
         }
     }
     @Test
+    fun configuredPrefsMatchSpecInOrder() {
+        val raw = assertNotNullString(SshSession().algorithmPrefs())
+        val prefs =
+            raw.split(';').associate { part ->
+                val (key, value) = part.split('=', limit = 2)
+                key to value.split(',')
+            }
+        assertEquals(expectedKex, prefs["kex"])
+        assertEquals(expectedHostKeys, prefs["hostkey"])
+        assertEquals(expectedCrypt, prefs["crypt"])
+        assertEquals(expectedMac, prefs["mac"])
+    }
+
+    @Test
     fun legacyOnlyServerIsRejected() {
+        val reachable =
+            runCatching {
+                java.net.Socket().use {
+                    it.connect(java.net.InetSocketAddress("10.0.2.2", 2225), 3000)
+                }
+            }.isSuccess
+        assertTrue("legacy fixture is not reachable", reachable)
         SshSession().use { session ->
             assertFalse(
                 "legacy-only server should not negotiate",

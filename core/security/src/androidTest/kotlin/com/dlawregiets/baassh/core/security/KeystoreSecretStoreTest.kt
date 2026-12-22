@@ -154,6 +154,8 @@ class KeystoreSecretStoreTest {
             assertNotNull(error)
             assertTrue("expected SecretException, got ${error?.javaClass}", error is SecretException)
             assertTrue(error!!.message!!.contains("could not be loaded"))
+            assertTrue("expected KeyStoreException cause, got ${error.cause?.javaClass}", error.cause is KeyStoreException)
+            assertEquals("boom", error.cause!!.message)
         } finally {
             context.deleteSharedPreferences(prefsName)
         }
@@ -163,7 +165,11 @@ class KeystoreSecretStoreTest {
 
 
 private class TestKeyStore(onGetKey: () -> java.security.Key?) :
-    KeyStore(TestKeyStoreSpi(onGetKey), null, "test")
+    KeyStore(TestKeyStoreSpi(onGetKey), null, "test") {
+    init {
+        load(null)
+    }
+}
 
 private class TestKeyStoreSpi(private val onGetKey: () -> java.security.Key?) : KeyStoreSpi() {
     override fun engineGetKey(alias: String?, password: CharArray?): java.security.Key? = onGetKey()
