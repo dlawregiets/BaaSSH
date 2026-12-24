@@ -24,6 +24,9 @@ internal object NativeSsh {
     external fun create(): Long
     external fun connect(handle: Long, host: String, port: Int, keepAliveSeconds: Int): Int
     external fun hostKey(handle: Long): String?
+    external fun negotiatedMethods(handle: Long): String?
+    external fun supportedKex(handle: Long): String?
+    external fun algorithmPrefs(): String?
     external fun authPassword(handle: Long, user: String, password: ByteArray): Int
     external fun authPublicKey(handle: Long, user: String, privateKey: ByteArray, passphrase: String?): Int
     external fun authPublicKeySigner(handle: Long, user: String, publicKey: ByteArray, signer: SshSigner): Int
@@ -160,10 +163,18 @@ class SshSession : AutoCloseable {
         return NativeSsh.resize(handle, cols, rows, pxWidth, pxHeight) == 0
     }
 
+    fun negotiatedMethods(): String? = if (handle == 0L) null else NativeSsh.negotiatedMethods(handle)
+
+    fun supportedKex(): String? = if (handle == 0L) null else NativeSsh.supportedKex(handle)
+
     override fun close() {
         if (handle != 0L) {
             NativeSsh.close(handle)
             handle = 0L
         }
+    }
+
+    companion object {
+        fun algorithmPrefs(): String? = NativeSsh.algorithmPrefs()
     }
 }

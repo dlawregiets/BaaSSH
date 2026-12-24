@@ -1,5 +1,6 @@
 package com.dlawregiets.baassh
 
+import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -70,4 +72,10 @@ class AppNavigationTest {
             composeRule.onNodeWithText("Not now").performClick()
         }
     }
+    @Test
+    fun mainActivityContentIsSecure() {
+        val flags = composeRule.activity.window.attributes.flags
+        assertTrue("FLAG_SECURE missing", (flags and WindowManager.LayoutParams.FLAG_SECURE) != 0)
+    }
+
 }

@@ -9,6 +9,14 @@ HOST_KEY="$RUNTIME/host_ed25519"
 AUTH_KEYS="$RUNTIME/authorized_keys"
 PID_FILE="$RUNTIME/server.pid"
 LOG_FILE="$RUNTIME/server.log"
+EXTRA_PORTS=(2225 2226 2227 2228)
+EXTRA_FLAGS=(-legacy-kex -legacy-cipher -legacy-mac -legacy-hostkey)
+EXTRA_PID_FILES=(
+  "$RUNTIME/legacy-kex.pid"
+  "$RUNTIME/legacy-cipher.pid"
+  "$RUNTIME/legacy-mac.pid"
+  "$RUNTIME/legacy-hostkey.pid"
+)
 PASSWORD="${BAASSH_TEST_PASSWORD:-baassh-test-password}"
 SHELL_PATH="${BAASSH_TEST_SHELL:-/bin/bash}"
 
@@ -39,22 +47,46 @@ start() {
   else
     AUTH_ARGS=()
   fi
-  nohup "$BIN" -addr 0.0.0.0:2222 -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
+  nohup "$BIN" -addr 0.0.0.0:2222 -control-addr 127.0.0.1:2223 \
+    -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
     >"$LOG_FILE" 2>&1 &
   echo $! > "$PID_FILE"
+  for i in "${!EXTRA_PORTS[@]}"; do
+    port="${EXTRA_PORTS[$i]}"
+    flag="${EXTRA_FLAGS[$i]}"
+    pid_file="${EXTRA_PID_FILES[$i]}"
+    log_file="$RUNTIME/legacy-$port.log"
+    nohup "$BIN" -addr "0.0.0.0:$port" "$flag" \
+      -host-key "$HOST_KEY" "${AUTH_ARGS[@]}" -password "$PASSWORD" -shell "$SHELL_PATH" \
+      >"$log_file" 2>&1 &
+    echo $! > "$pid_file"
+  done
   sleep 1
   if ! kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
     cat "$LOG_FILE"
     exit 1
   fi
-  echo "started pid=$(cat "$PID_FILE") on 0.0.0.0:2222"
+  for i in "${!EXTRA_PORTS[@]}"; do
+    pid_file="${EXTRA_PID_FILES[$i]}"
+    if ! kill -0 "$(cat "$pid_file")" 2>/dev/null; then
+      cat "$RUNTIME/legacy-${EXTRA_PORTS[$i]}.log"
+      exit 1
+    fi
+  done
+  echo "started pid=$(cat "$PID_FILE") on 0.0.0.0:2222; fixtures on ${EXTRA_PORTS[*]}"
   fingerprint
 }
 
 stop() {
-  if [[ -f "$PID_FILE" ]]; then
-    kill "$(cat "$PID_FILE")" 2>/dev/null || true
-    rm -f "$PID_FILE"
+  local stopped=0
+  for pid_file in "$PID_FILE" "${EXTRA_PID_FILES[@]}"; do
+    if [[ -f "$pid_file" ]]; then
+      kill "$(cat "$pid_file")" 2>/dev/null || true
+      rm -f "$pid_file"
+      stopped=1
+    fi
+  done
+  if [[ "$stopped" -eq 1 ]]; then
     echo "stopped"
   else
     echo "not running"

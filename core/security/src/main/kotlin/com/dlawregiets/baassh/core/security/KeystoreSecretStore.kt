@@ -20,11 +20,12 @@ import javax.crypto.spec.GCMParameterSpec
 class KeystoreSecretStore(
     context: Context,
     private val biometricGate: BiometricGate,
+    private val keyStore: KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) },
+    prefsName: String = "baassh.secrets",
 ) : SecretStore {
 
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences("baassh.secrets", Context.MODE_PRIVATE)
-    private val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+    private val prefs = appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
     private val keyguard = appContext.getSystemService(KeyguardManager::class.java)
     private val random = SecureRandom()
 
@@ -121,8 +122,11 @@ class KeystoreSecretStore(
         val aad = unb64(parts[4])
         val ciphertext = unb64(parts[5])
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        val key = keyStore.getKey(alias, null) as? SecretKey
-            ?: throw SecretException("Credential key is missing")
+        val key = try {
+            keyStore.getKey(alias, null) as? SecretKey
+        } catch (e: Exception) {
+            throw SecretException("Credential key could not be loaded", e)
+        } ?: throw SecretException("Credential key is missing")
         try {
             when (alias) {
                 CREDENTIAL_ALIAS -> {
