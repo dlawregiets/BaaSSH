@@ -306,10 +306,16 @@ fun TerminalScreen(
     hostKeyPrompt?.let { prompt ->
         AlertDialog(
             onDismissRequest = { controller.trustHostKey(prompt.tabId, false) },
-            title = { Text("Trust this host?") },
+            title = { Text(if (prompt.keyTypeChanged) "Host key type changed?" else "Trust this host?") },
             text = {
                 Column {
-                    Text("First connection to this server.")
+                    Text(
+                        if (prompt.keyTypeChanged) {
+                            "This server previously used a different key type. Only continue if you expected this change."
+                        } else {
+                            "First connection to this server."
+                        },
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(prompt.fingerprint, color = BaasshColors.Cyan, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.height(8.dp))
