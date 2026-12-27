@@ -1,5 +1,6 @@
 package com.dlawregiets.baassh
 
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.fragment.app.FragmentActivity
@@ -16,7 +17,13 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         (application as BaasshApplication).biometricGate.activity = this
         enableEdgeToEdge()
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Screenshots are allowed, but the recents preview must not show terminal
+        // contents. Below API 33 the two cannot be separated, so keep the window secure.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false

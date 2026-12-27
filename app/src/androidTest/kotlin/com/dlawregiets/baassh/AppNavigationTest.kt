@@ -1,5 +1,6 @@
 package com.dlawregiets.baassh
 
+import android.os.Build
 import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -75,7 +76,12 @@ class AppNavigationTest {
     @Test
     fun mainActivityContentIsSecure() {
         val flags = composeRule.activity.window.attributes.flags
-        assertTrue("FLAG_SECURE missing", (flags and WindowManager.LayoutParams.FLAG_SECURE) != 0)
+        val secure = (flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            assertFalse("FLAG_SECURE blocks screenshots on API 33+", secure)
+        } else {
+            assertTrue("FLAG_SECURE missing", secure)
+        }
     }
 
 }
