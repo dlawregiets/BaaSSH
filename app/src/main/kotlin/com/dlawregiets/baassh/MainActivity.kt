@@ -1,7 +1,6 @@
 package com.dlawregiets.baassh
 
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -16,9 +15,6 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         (application as BaasshApplication).biometricGate.activity = this
         enableEdgeToEdge()
-        if (!BuildConfig.DEBUG) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
         WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = false
             isAppearanceLightNavigationBars = false
