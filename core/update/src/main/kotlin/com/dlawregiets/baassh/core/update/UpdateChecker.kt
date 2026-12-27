@@ -21,7 +21,7 @@ class UpdateChecker(
         try {
             connection.connectTimeout = 10_000
             connection.readTimeout = 15_000
-            connection.instanceFollowRedirects = true
+            connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             connection.setRequestProperty("User-Agent", "BaaSSH")
             val code = connection.responseCode

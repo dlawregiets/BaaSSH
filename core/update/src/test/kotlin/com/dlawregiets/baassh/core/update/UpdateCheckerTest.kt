@@ -14,7 +14,11 @@ import org.junit.Test
  * `com.sun.net.httpserver` is not on the Android unit-test compile classpath, so
  * this answers exactly one request from a plain socket.
  */
-private class StubServer(private val status: Int, private val body: String) : AutoCloseable {
+private class StubServer(
+    private val status: Int,
+    private val body: String,
+    private val responseHeaders: Map<String, String> = emptyMap(),
+) : AutoCloseable {
     val headers = mutableMapOf<String, String>()
     private val socket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
     val url = "http://127.0.0.1:${socket.localPort}/releases/latest"
@@ -30,9 +34,14 @@ private class StubServer(private val status: Int, private val body: String) : Au
                     line = reader.readLine()
                 }
                 val bytes = body.toByteArray()
-                val reason = if (status == 200) "OK" else "Error"
+                val reason = when (status) {
+                    200 -> "OK"
+                    302 -> "Found"
+                    else -> "Error"
+                }
+                val extra = responseHeaders.entries.joinToString("") { "${it.key}: ${it.value}\r\n" }
                 connection.getOutputStream().apply {
-                    write("HTTP/1.1 $status $reason\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                    write("HTTP/1.1 $status $reason\r\nContent-Length: ${bytes.size}\r\n${extra}Connection: close\r\n\r\n".toByteArray())
                     write(bytes)
                     flush()
                 }
@@ -104,4 +113,16 @@ class UpdateCheckerTest {
             assertTrue(failure is IOException)
         }
     }
+    @Test
+    fun throwsOnRedirect() {
+        StubServer(200, release).use { target ->
+            StubServer(302, "", mapOf("Location" to target.url)).use { redirect ->
+                val failure = runCatching { runBlocking { UpdateChecker(redirect.url).checkForUpdate(6044) } }
+                    .exceptionOrNull()
+                assertTrue(failure is IOException)
+                assertTrue(failure!!.message!!.contains("302"))
+            }
+        }
+    }
+
 }

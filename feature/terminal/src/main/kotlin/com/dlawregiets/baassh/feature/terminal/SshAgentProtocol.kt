@@ -11,6 +11,8 @@ internal data class AgentSignRequest(
 )
 
 internal object SshAgentProtocol {
+    const val MAX_AGENT_MESSAGE = 256 * 1024
+    const val MAX_SIGN_DATA = 32 * 1024
     private const val FAILURE: Byte = 5
     private const val REQUEST_IDENTITIES: Byte = 11
     private const val IDENTITIES_ANSWER: Byte = 12
@@ -34,11 +36,22 @@ internal object SshAgentProtocol {
         return body.array()
     }
 
+    fun frameLength(prefix: ByteArray): Int? {
+        if (prefix.size < 4) return null
+        val length =
+            ((prefix[0].toInt() and 0xff) shl 24) or
+                ((prefix[1].toInt() and 0xff) shl 16) or
+                ((prefix[2].toInt() and 0xff) shl 8) or
+                (prefix[3].toInt() and 0xff)
+        return if (length in 1..MAX_AGENT_MESSAGE) length else null
+    }
+
     fun parseSignRequest(payload: ByteArray): AgentSignRequest? {
         if (payload.firstOrNull() != SIGN_REQUEST) return null
         val buffer = ByteBuffer.wrap(payload, 1, payload.size - 1)
         val key = buffer.string() ?: return null
         val data = buffer.string() ?: return null
+        if (data.size > MAX_SIGN_DATA) return null
         if (buffer.remaining() < 4) return null
         return AgentSignRequest(key, data, buffer.int)
     }

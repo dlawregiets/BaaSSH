@@ -1,5 +1,5 @@
 > [!WARNING]
-> **Vibe-coded project.** This app was built largely with AI assistance and has not been independently security-audited. Review the code before trusting it with credentials, and use it at your own risk.
+> **Security status:** BaaSSH 1.0 has a documented threat model and a self-assessed audit register. It has not been independently security-audited. Review `doc/security/threat-model.md` and `doc/security/audit-register.md` before trusting it with credentials, and use it at your own risk.
 
 # BaaSSH
 
@@ -148,6 +148,23 @@ Add these repository secrets before the first release:
 - `KEYSTORE_PASSWORD`
 - `KEY_ALIAS`
 - `KEY_PASSWORD`
+
+## Security
+
+The 1.0 security baseline covers Keystore-backed secrets, SQLCipher, pinned
+update signer and download hosts, modern SSH algorithms, bounded agent
+forwarding, app lock, native hardening, and release integrity. The threat model
+is `doc/security/threat-model.md` and the finding status is
+`doc/security/audit-register.md`.
+
+This is a self-assessment, not an independent audit. Known limitations:
+
+- libssh2 1.11.1 has no post-quantum key exchange, so SSH transport uses
+  classical KEX until the dependency is upgraded. The hybrid
+  `mlkem768x25519-sha256` preference is already set and will take effect after
+  the upgrade.
+- Instrumentation and manual device checks are pending where
+  `doc/security/audit-register.md` says so.
 
 ## Contributing
 

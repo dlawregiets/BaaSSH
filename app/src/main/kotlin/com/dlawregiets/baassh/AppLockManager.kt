@@ -6,6 +6,7 @@ import com.dlawregiets.baassh.core.security.AppLockController
 import com.dlawregiets.baassh.core.security.BiometricGate
 import com.dlawregiets.baassh.core.security.BiometricRequest
 import com.dlawregiets.baassh.core.security.BiometricResult
+import com.dlawregiets.baassh.core.security.LockWindow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +20,7 @@ class AppLockManager(
     override val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
     private val _locked = MutableStateFlow(_enabled.value)
     override val locked: StateFlow<Boolean> = _locked.asStateFlow()
-    private var externalFlowDeadline = 0L
+    private val window = LockWindow(now = SystemClock::elapsedRealtime)
 
     override suspend fun enable(): BiometricResult {
         val result = biometricGate.authenticate(
@@ -44,26 +45,23 @@ class AppLockManager(
 
     override fun lock() {
         if (!_enabled.value) return
-        if (externalFlowDeadline > 0 && SystemClock.elapsedRealtime() <= externalFlowDeadline) return
-        externalFlowDeadline = 0
+        if (window.isActive()) return
+        window.end()
         _locked.value = true
     }
 
     /** Called before launching a trusted system activity such as the document picker. */
     fun beginExternalFlow(timeoutMs: Long = EXTERNAL_FLOW_TIMEOUT_MS) {
-        if (_enabled.value) externalFlowDeadline = SystemClock.elapsedRealtime() + timeoutMs
+        if (_enabled.value) window.begin(timeoutMs)
     }
 
     fun endExternalFlow() {
-        externalFlowDeadline = 0
+        window.end()
     }
 
     /** Lock if an external flow exceeded its grace period while the app was away. */
     fun onForeground() {
-        if (externalFlowDeadline > 0 && SystemClock.elapsedRealtime() > externalFlowDeadline) {
-            externalFlowDeadline = 0
-            if (_enabled.value) _locked.value = true
-        }
+        if (window.relock() && _enabled.value) _locked.value = true
     }
 
     private companion object {

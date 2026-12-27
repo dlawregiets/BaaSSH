@@ -32,7 +32,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.nio.ByteBuffer
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -74,7 +73,10 @@ class TerminalController(
                 // down the app. Log it; connectInternal also maps failures to a visible
                 // tab error via update.
                 CoroutineExceptionHandler { _, e ->
-                    android.util.Log.w("BaasshConnect", "uncaught error in terminal controller", e)
+                    android.util.Log.w(
+                        "BaasshConnect",
+                        "uncaught error in terminal controller: ${e.javaClass.simpleName}",
+                    )
                 },
         )
     private val _tabs = MutableStateFlow<List<TerminalTabUi>>(emptyList())
@@ -187,7 +189,10 @@ class TerminalController(
             } catch (e: Throwable) {
                 // A failure here (unreachable host, socket error, cancelled prompt,
                 // auth/native error) must surface as a tab error, not crash the process.
-                android.util.Log.w("BaasshConnect", "connect failed for ${host.name}", e)
+                android.util.Log.w(
+                    "BaasshConnect",
+                    "connect failed: ${e.javaClass.simpleName}",
+                )
                 _tabs.value =
                     _tabs.value.map {
                         if (it.host?.id?.value == host.id.value && it.state == "connecting") {
@@ -334,8 +339,7 @@ class TerminalController(
         try {
             while (true) {
                 val header = readAgentExact(session, channel, 4) ?: break
-                val length = ByteBuffer.wrap(header).int
-                if (length <= 0 || length > 256 * 1024) break
+                val length = SshAgentProtocol.frameLength(header) ?: break
                 val payload = readAgentExact(session, channel, length) ?: break
                 val frame = SshAgentProtocol.frame(agentReply(payload))
                 val written =
@@ -436,7 +440,7 @@ class TerminalController(
                 }
             }
         } catch (e: Exception) {
-            android.util.Log.w("BaasshAgent", "agent request failed", e)
+            android.util.Log.w("BaasshAgent", "agent request failed: ${e.javaClass.simpleName}")
             SshAgentProtocol.failureMessage()
         }
     }
@@ -589,17 +593,17 @@ class TerminalController(
                         return
                     }
                 if (hardware != null) {
-                    android.util.Log.i(
-                        "BaasshConnect",
-                        "authorized keystore key $keyId for ${host.username}@${host.host}, authenticating",
-                    )
+                    android.util.Log.i("BaasshConnect", "authorized keystore key, authenticating")
                     val result =
                         withContext(Dispatchers.IO) {
                             s.authPublicKeySigner(host.username, hardware.publicKeyBlob) { data ->
                                 try {
                                     hardware.signer.signSsh(data)
                                 } catch (e: Exception) {
-                                    android.util.Log.w("BaasshConnect", "keystore signing failed", e)
+                                    android.util.Log.w(
+                                        "BaasshConnect",
+                                        "keystore signing failed: ${e.javaClass.simpleName}",
+                                    )
                                     null
                                 }
                             }
@@ -627,10 +631,7 @@ class TerminalController(
                     val privateKey = unlocked.privateKey.copy()
                     val passphrase = unlocked.passphrase
                     unlocked.privateKey.close()
-                    android.util.Log.i(
-                        "BaasshConnect",
-                        "unlocked key $keyId for ${host.username}@${host.host}, authenticating",
-                    )
+                    android.util.Log.i("BaasshConnect", "unlocked key, authenticating")
                     val result =
                         withContext(Dispatchers.IO) {
                             s.authPublicKey(host.username, privateKey, passphrase?.concatToString())

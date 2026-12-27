@@ -55,12 +55,35 @@ static void on_auth_agent(LIBSSH2_SESSION *session, LIBSSH2_CHANNEL *channel, vo
   }
   if ((*env)->ExceptionCheck(env)) {
     LOGE("agent channel callback raised an exception");
-    (*env)->ExceptionDescribe(env);
     (*env)->ExceptionClear(env);
   }
   if (attached) (*h->vm)->DetachCurrentThread(h->vm);
 }
 
+
+static const char *KEX_PREFS =
+    "mlkem768x25519-sha256,curve25519-sha256,curve25519-sha256@libssh.org,"
+    "ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,"
+    "diffie-hellman-group16-sha512,diffie-hellman-group14-sha256";
+static const char *HOSTKEY_PREFS =
+    "ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,"
+    "rsa-sha2-512,rsa-sha2-256";
+static const char *CRYPT_PREFS =
+    "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,"
+    "aes256-ctr,aes192-ctr,aes128-ctr";
+static const char *MAC_PREFS =
+    "hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,"
+    "hmac-sha2-512,hmac-sha2-256";
+
+static int apply_algorithm_prefs(LIBSSH2_SESSION *session) {
+  if (libssh2_session_method_pref(session, LIBSSH2_METHOD_KEX, KEX_PREFS) != 0) return -1;
+  if (libssh2_session_method_pref(session, LIBSSH2_METHOD_HOSTKEY, HOSTKEY_PREFS) != 0) return -1;
+  if (libssh2_session_method_pref(session, LIBSSH2_METHOD_CRYPT_CS, CRYPT_PREFS) != 0) return -1;
+  if (libssh2_session_method_pref(session, LIBSSH2_METHOD_CRYPT_SC, CRYPT_PREFS) != 0) return -1;
+  if (libssh2_session_method_pref(session, LIBSSH2_METHOD_MAC_CS, MAC_PREFS) != 0) return -1;
+  if (libssh2_session_method_pref(session, LIBSSH2_METHOD_MAC_SC, MAC_PREFS) != 0) return -1;
+  return 0;
+}
 
 static int wait_session(SshHandle *h, int timeout_ms) {
   struct pollfd pfd;
@@ -238,6 +261,14 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_connect(
 
   h->session = libssh2_session_init_ex(NULL, NULL, NULL, h);
   if (!h->session) return -1;
+  if (apply_algorithm_prefs(h->session) != 0) {
+    LOGE("algorithm preference setup failed");
+    libssh2_session_free(h->session);
+    h->session = NULL;
+    close(h->fd);
+    h->fd = -1;
+    return -1;
+  }
   libssh2_session_set_blocking(h->session, 0);
 
   int rc;
@@ -290,6 +321,58 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_hostKey(
 }
 
 
+JNIEXPORT jstring JNICALL
+Java_com_dlawregiets_baassh_core_transport_NativeSsh_negotiatedMethods(
+    JNIEnv *env, jobject thiz, jlong handle) {
+  (void)thiz;
+  SshHandle *h = (SshHandle *)(intptr_t)handle;
+  if (!h || !h->session) return NULL;
+  const char *kex = libssh2_session_methods(h->session, LIBSSH2_METHOD_KEX);
+  const char *hostkey = libssh2_session_methods(h->session, LIBSSH2_METHOD_HOSTKEY);
+  const char *crypt = libssh2_session_methods(h->session, LIBSSH2_METHOD_CRYPT_CS);
+  const char *mac = libssh2_session_methods(h->session, LIBSSH2_METHOD_MAC_CS);
+  char buf[512];
+  snprintf(buf, sizeof(buf), "kex=%s;hostkey=%s;crypt=%s;mac=%s",
+           kex ? kex : "none", hostkey ? hostkey : "none",
+           crypt ? crypt : "none", mac ? mac : "none");
+  return (*env)->NewStringUTF(env, buf);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_dlawregiets_baassh_core_transport_NativeSsh_supportedKex(
+    JNIEnv *env, jobject thiz, jlong handle) {
+  (void)thiz;
+  SshHandle *h = (SshHandle *)(intptr_t)handle;
+  if (!h || !h->session) return NULL;
+  const char **algs = NULL;
+  int count = libssh2_session_supported_algs(h->session, LIBSSH2_METHOD_KEX, &algs);
+  if (count <= 0 || !algs) {
+    if (algs) libssh2_free(h->session, (void *)algs);
+    return NULL;
+  }
+  char buf[1024];
+  size_t used = 0;
+  buf[0] = '\0';
+  for (int i = 0; i < count; i++) {
+    int n = snprintf(buf + used, sizeof(buf) - used, "%s%s",
+                     i == 0 ? "" : ",", algs[i] ? algs[i] : "");
+    if (n < 0 || (size_t)n >= sizeof(buf) - used) break;
+    used += (size_t)n;
+  }
+  libssh2_free(h->session, (void *)algs);
+  return (*env)->NewStringUTF(env, buf);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_dlawregiets_baassh_core_transport_NativeSsh_algorithmPrefs(
+    JNIEnv *env, jobject thiz) {
+  (void)thiz;
+  char buf[1024];
+  snprintf(buf, sizeof(buf), "kex=%s;hostkey=%s;crypt=%s;mac=%s",
+           KEX_PREFS, HOSTKEY_PREFS, CRYPT_PREFS, MAC_PREFS);
+  return (*env)->NewStringUTF(env, buf);
+}
+
 JNIEXPORT jint JNICALL
 Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPassword(
     JNIEnv *env, jobject thiz, jlong handle, jstring user, jbyteArray password) {
@@ -307,11 +390,8 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPassword(
       wait_session(h, 500);
       continue;
     }
-    char *errmsg = NULL;
-    int errlen = 0;
-    int errcode = libssh2_session_last_error(h->session, &errmsg, &errlen, 0);
-    LOGE("userauth_password rc=%d errno=%d msg=%s", rc, errcode,
-         errmsg ? errmsg : "(none)");
+    int errcode = libssh2_session_last_error(h->session, NULL, NULL, 0);
+    LOGE("userauth_password rc=%d errno=%d", rc, errcode);
     (*env)->ReleaseByteArrayElements(env, password, pass, JNI_ABORT);
     (*env)->ReleaseStringUTFChars(env, user, user_c);
     return rc == 0 ? 0 : -1;
@@ -343,13 +423,8 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPublicKey(
       continue;
     }
     if (rc != 0) {
-      char *errmsg = NULL;
-      int errlen = 0;
-      int errcode = libssh2_session_last_error(h->session, &errmsg, &errlen, 0);
-      /* Key bytes and passphrase stay out of the log; length plus the libssh2
-       * error separates a PEM parse failure from a server-side rejection. */
-      LOGE("userauth_publickey rc=%d errno=%d key_len=%d passphrase=%s msg=%s", rc,
-           errcode, (int)key_len, pass_c ? "yes" : "no", errmsg ? errmsg : "(none)");
+      int errcode = libssh2_session_last_error(h->session, NULL, NULL, 0);
+      LOGE("userauth_publickey rc=%d errno=%d", rc, errcode);
     }
     (*env)->ReleaseByteArrayElements(env, private_key, key, JNI_ABORT);
     (*env)->ReleaseStringUTFChars(env, user, user_c);
@@ -383,7 +458,6 @@ static int sign_with_java(LIBSSH2_SESSION *session, unsigned char **sig, size_t 
   (*env)->DeleteLocalRef(env, input);
   if ((*env)->ExceptionCheck(env)) {
     LOGE("signer raised an exception");
-    (*env)->ExceptionDescribe(env);
     (*env)->ExceptionClear(env);
     return -1;
   }
@@ -440,11 +514,8 @@ Java_com_dlawregiets_baassh_core_transport_NativeSsh_authPublicKeySigner(
     break;
   }
   if (rc != 0) {
-    char *errmsg = NULL;
-    int errlen = 0;
-    int errcode = libssh2_session_last_error(h->session, &errmsg, &errlen, 0);
-    LOGE("userauth_publickey(signer) rc=%d errno=%d msg=%s", rc, errcode,
-         errmsg ? errmsg : "(none)");
+    int errcode = libssh2_session_last_error(h->session, NULL, NULL, 0);
+    LOGE("userauth_publickey(signer) rc=%d errno=%d", rc, errcode);
   }
   (*env)->ReleaseByteArrayElements(env, public_key, pub, JNI_ABORT);
   (*env)->DeleteLocalRef(env, cls);
