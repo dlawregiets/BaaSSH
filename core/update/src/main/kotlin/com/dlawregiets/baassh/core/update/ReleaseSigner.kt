@@ -5,7 +5,7 @@ import java.security.MessageDigest
 object ReleaseSigner {
     // Lowercase hex SHA-256 of the release signing certificate DER.
     // Dev checkouts keep zeros; scripts/verify-release-apk.sh refuses zeros.
-    const val EXPECTED_SHA256 = "0000000000000000000000000000000000000000000000000000000000000000"
+    const val EXPECTED_SHA256 = "0128f4a147768881aadfb39d718188eba1e941b278dc27fc4fce3cab116ffeaf"
 
     private val HEX_64 = Regex("^[0-9a-f]{64}$")
 
