@@ -8,7 +8,8 @@ internal object HostKeyCheck {
     /**
      * [known] holds every trusted key for the host and port. A host that is
      * known under any key type is never offered as first use: a different key
-     * type is how a man-in-the-middle sidesteps a per-type mismatch check.
+     * type is how a man-in-the-middle sidesteps a per-type mismatch check, so
+     * [HostKeyVerdict.TypeChanged] needs an explicit warning before trusting.
      */
     fun evaluate(known: List<KnownHost>, keyType: String, fingerprint: String): HostKeyVerdict {
         if (keyType.isBlank() || keyType == "unknown" || fingerprint.isBlank()) return HostKeyVerdict.Missing

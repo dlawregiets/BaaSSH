@@ -50,6 +50,7 @@ data class HostKeyPrompt(
     val tabId: String,
     val fingerprint: String,
     val deferred: CompletableDeferred<Boolean>,
+    val keyTypeChanged: Boolean,
 )
 
 data class PasswordPrompt(
@@ -514,7 +515,8 @@ class TerminalController(
         val presented = withContext(Dispatchers.IO) { s.hostKey }
         val keyType = presented?.substringBefore(' ').orEmpty()
         val fingerprint = presented?.substringAfter(' ', "").orEmpty()
-        when (HostKeyCheck.evaluate(knownHosts.findAll(host.host, host.port), keyType, fingerprint)) {
+        val verdict = HostKeyCheck.evaluate(knownHosts.findAll(host.host, host.port), keyType, fingerprint)
+        when (verdict) {
             HostKeyVerdict.Trusted -> {
                 Unit
             }
@@ -531,18 +533,18 @@ class TerminalController(
                 return
             }
 
-            HostKeyVerdict.TypeChanged -> {
-                s.close()
-                update("blocked", error = "Host key changed to a different key type ($keyType). Connection blocked.")
-                return
-            }
-
-            HostKeyVerdict.Unknown -> {
+            HostKeyVerdict.Unknown, HostKeyVerdict.TypeChanged -> {
                 val accepted =
                     hostKeyPromptLock.withLock {
                         if (!awaitingPrompt(id)) return@withLock false
                         val deferred = CompletableDeferred<Boolean>()
-                        _hostKeyPrompt.value = HostKeyPrompt(id, presented!!, deferred)
+                        _hostKeyPrompt.value =
+                            HostKeyPrompt(
+                                id,
+                                presented!!,
+                                deferred,
+                                keyTypeChanged = verdict == HostKeyVerdict.TypeChanged,
+                            )
                         deferred.await()
                     }
                 if (!accepted) {

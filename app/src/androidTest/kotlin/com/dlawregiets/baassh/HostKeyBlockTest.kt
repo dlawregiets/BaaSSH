@@ -162,7 +162,7 @@ class HostKeyBlockTest {
     }
 
     @Test
-    fun typeChangedBlocksBeforeAuth() {
+    fun typeChangedPromptsWithWarningAndTrustsNewType() {
         reset()
         val known =
             FakeKnownHosts(
@@ -176,8 +176,21 @@ class HostKeyBlockTest {
             )
         try {
             controller.connect(hostProfile())
-            awaitTab(controller, "blocked")
+            val trustPrompt =
+                runBlocking {
+                    withTimeout(30_000) { controller.hostKeyPrompt.filterNotNull().first() }
+                }
+            assertTrue(trustPrompt.keyTypeChanged)
             assertEquals(0L, authAttempts())
+            controller.trustHostKey(trustPrompt.tabId, true)
+            val passwordPrompt =
+                runBlocking {
+                    withTimeout(30_000) { controller.passwordPrompt.filterNotNull().first() }
+                }
+            controller.submitPassword(passwordPrompt.tabId, "baassh-test-password".toByteArray())
+            val tab = awaitTab(controller, "connected")
+            assertTrue(tab.state == "connected")
+            assertEquals(1L, authAttempts())
         } finally {
             controller.disposeAll()
         }
